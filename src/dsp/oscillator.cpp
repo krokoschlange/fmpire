@@ -54,6 +54,12 @@ void OscillatorState::set_state(const std::string_view& key, std::string_view& s
 		set_state(KEY_OSC_UNISON_DETUNE, state);
 		set_state(KEY_OSC_UNISON_SPREAD, state);
 		set_state(KEY_OSC_UNISON_PHASE_RANDOM, state);
+		if (state.starts_with(NOISE_DATA_STRING))
+		{
+			state.remove_prefix(NOISE_DATA_STRING.size());
+			set_state(KEY_OSC_NOISE, state);
+			set_state(KEY_OSC_NOISE_TYPE, state);
+		}
 	}
 	else if (key.starts_with(KEY_OSC_WAVETABLE))
 	{
@@ -163,6 +169,22 @@ void OscillatorState::set_state(const std::string_view& key, std::string_view& s
 					  reinterpret_cast<uint8_t*>(&params.unison_phase_random),
 					  sizeof(params.unison_phase_random));
 	}
+	else if (key == KEY_OSC_NOISE)
+	{
+		if (state.empty())
+		{
+			return;
+		}
+		params.noise = state.starts_with("1");
+		state.remove_prefix(1);
+	}
+	else if (key == KEY_OSC_NOISE_TYPE)
+	{
+		uint32_t type = 0;
+		decode_base64(state, reinterpret_cast<uint8_t*>(&type), sizeof(type));
+		params.noise_type =
+			type < noise_type_count ? static_cast<NoiseType>(type) : NoiseType::WHITE;
+	}
 }
 
 std::string OscillatorState::get_state() const
@@ -193,6 +215,12 @@ std::string OscillatorState::get_state() const
 	data +=
 		encode_base64(reinterpret_cast<const uint8_t*>(&params.unison_phase_random),
 					  sizeof(params.unison_phase_random));
+
+	const uint32_t noise_type = static_cast<uint32_t>(params.noise_type);
+	data += NOISE_DATA_STRING;
+	data += params.noise ? "1" : "0";
+	data += encode_base64(reinterpret_cast<const uint8_t*>(&noise_type),
+						  sizeof(noise_type));
 
 	return data;
 }

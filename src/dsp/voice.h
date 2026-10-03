@@ -2,12 +2,16 @@
 #define VOICE_H_INCLUDED
 
 #include "defines.h"
+#include "lfo_clock.h"
 #include "mod_source.h"
 #include "modulator.h"
+#include "modulator_voice.h"
+#include "noise.h"
 #include "oscillator.h"
 #include "patch.h"
 
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <random>
 #include <vector>
@@ -27,6 +31,15 @@ public:
 	void init(std::default_random_engine& rand,
 			  const int note,
 			  const float rate);
+
+	// The factor on the frequency while the voice glides (portamento).
+	void set_pitch_factor(const float factor) { pitch_factor = factor; }
+
+	// Plays another note from now on, without touching the phase.
+	void set_note(const int new_note)
+	{
+		base_frequency = 440.0f * std::exp2f((float) (new_note - 69) / 12.0f);
+	}
 
 	// The output of this oscillator (one unison voice, before volume and pan,
 	// but including the cross modulation it receives) that other oscillators
@@ -118,8 +131,14 @@ private:
 	std::array<float, FMPIRE_MAX_UNISON_AMOUNT> unison_pans;
 	size_t reference_index;
 
+	// noise mode: one noise stream per unison voice, from one random generator
+	NoiseSource noise_source;
+	std::array<NoiseColor, FMPIRE_MAX_UNISON_AMOUNT> noise_colors;
+
 
 	float base_frequency;
+	// the frequency factor of the voice's glide (1 when it isn't gliding)
+	float pitch_factor;
 
 	// Base values (the knobs). Modulation is added on top in run_one_sample.
 	float volume;
@@ -150,62 +169,6 @@ private:
 	std::array<uint8_t, matrix_type_count * FMPIRE_OSC_COUNT> matrix_entry_index;
 };
 
-// Per-voice playback state of one Modulator (LFO or envelope).
-class ModulatorVoice
-{
-public:
-	ModulatorVoice();
-
-	void init(const Modulator& mod, const float rate);
-
-	// Advances one sample; updates get_value() / get_gain().
-	void process(const Modulator& mod, const float bpm);
-
-	// Note off: envelopes switch to their release section.
-	void release(const Modulator& mod);
-
-	// Curve value (0..1) and the output gain (the modulator's amount).
-	inline float get_value() const { return value; }
-
-	inline float get_gain() const { return gain; }
-
-	// The generation of the modulator this state was initialised for.
-	inline uint32_t get_generation() const { return generation; }
-
-	inline void clear_modulation()
-	{
-		amount_offset = 0.0f;
-		speed_offset = 0.0f;
-	}
-
-	void add_modulation(const TargetType target, const float value);
-
-	// What the routes added to the amount / speed of the modulator.
-	float get_modulation(const TargetType target) const;
-
-	// Where the modulator currently is on its curve (0..1): the envelope
-	// position or the LFO phase including its phase offset.
-	float get_playhead(const Modulator& mod) const;
-
-private:
-	uint32_t generation;
-	float samplerate;
-	float release_decay;
-
-	// envelope position or LFO phase, 0..1
-	float position;
-	bool released;
-
-	float value;
-	float gain;
-
-	// smooths the jump when the release starts from the current level
-	float release_offset;
-
-	float amount_offset;
-	float speed_offset;
-};
-
 class Voice
 {
 public:
@@ -223,10 +186,20 @@ public:
 			   const float vol,
 			   const float rate,
 			   const float bpm);
+
+	// Portamento: the voice goes on playing as `new_note` (same envelopes,
+	// nothing restarts), moving there from its current pitch linearly (in
+	// notes) in `glide_seconds`.
+	void glide_to(const int new_note,
+				  const float glide_seconds,
+				  const float rate);
 	void stop(const size_t delay);
 	void kill();
 
-	void run(float** inout, size_t count, const float bpm);
+	void run(float** inout,
+			 size_t count,
+			 const float bpm,
+			 const LfoClock& lfo_clock);
 
 	// Audio thread, before anything else in a block: the patch to play from
 	// now on. Grows the per-modulator playback state if the patch has more
@@ -241,8 +214,12 @@ public:
 	bool is_active() const;
 	int get_note() const;
 
+	// The pitch in notes right now: the note plus what is left of its glide.
+	float get_pitch() const { return static_cast<float>(note) + glide_offset; }
+
 	// True once the key was let go (the voice may still be playing its tail).
 	bool is_stopping() const { return stop_voice; }
+	size_t get_age() const { return age; }
 
 	// The offset the routes added to a target in the last sample (in knob
 	// units, before clamping); for showing the modulation in the UI.
@@ -277,6 +254,11 @@ private:
 
 	size_t age;
 	int note;
+
+	// Portamento: how far (in notes) the voice still is from its pitch, and by
+	// how much that shrinks per sample.
+	float glide_offset;
+	float glide_step;
 	float volume;
 
 	// How long the voice has to keep going after note off: the release of the
@@ -286,10 +268,7 @@ private:
 	size_t calculate_tail(const float bpm, const float rate);
 
 	void apply_routes(const size_t mod_count, const size_t route_count);
-	bool read_source(const SourceId& source,
-					 const size_t mod_count,
-					 float& value,
-					 float& gain) const;
+	bool read_source(const SourceId& source, float& value, float& gain) const;
 };
 
 } // namespace fmpire

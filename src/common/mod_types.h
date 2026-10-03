@@ -69,6 +69,10 @@ enum class TargetType : uint8_t
 	// per modulator, target_object = modulator id
 	MOD_AMOUNT,
 	MOD_FREQ,
+	// a parameter of an effect, target_object = fx_target_object(slot, param)
+	FX_PARAM,
+	// a global setting, target_object = GlobalParam (see global_params.h)
+	GLOBAL_PARAM,
 	COUNT,
 };
 
@@ -93,9 +97,67 @@ inline bool is_matrix_target(const TargetType target)
 		&& value < osc_target_count + matrix_type_count;
 }
 
+// Then the targets of a modulator: its amount and its speed.
+constexpr size_t modulator_target_count = 2;
+
 inline bool is_modulator_target(const TargetType target)
 {
-	return static_cast<size_t>(target) >= osc_target_count + matrix_type_count;
+	const size_t value = static_cast<size_t>(target);
+	return value >= osc_target_count + matrix_type_count
+		&& value
+			   < osc_target_count + matrix_type_count + modulator_target_count;
+}
+
+// The hidden output parameter that reports the modulation of a route slot (for
+// slots below FMPIRE_ROUTE_METER_COUNT), and the other way round.
+inline size_t route_meter_parameter(const size_t slot)
+{
+	return slot < FMPIRE_METER_COUNT
+			 ? FMPIRE_METER_BASE + slot
+			 : FMPIRE_EXTRA_METER_BASE + (slot - FMPIRE_METER_COUNT);
+}
+
+// False if the parameter isn't a route meter.
+inline bool parameter_route_meter(const size_t parameter, size_t& slot)
+{
+	if (parameter >= FMPIRE_METER_BASE && parameter < FMPIRE_PLAYHEAD_BASE)
+	{
+		slot = parameter - FMPIRE_METER_BASE;
+		return true;
+	}
+	if (parameter >= FMPIRE_EXTRA_METER_BASE && parameter < FMPIRE_PARAMETER_COUNT)
+	{
+		slot = FMPIRE_METER_COUNT + (parameter - FMPIRE_EXTRA_METER_BASE);
+		return true;
+	}
+	return false;
+}
+
+inline bool is_fx_target(const TargetType target)
+{
+	return target == TargetType::FX_PARAM;
+}
+
+inline bool is_global_target(const TargetType target)
+{
+	return target == TargetType::GLOBAL_PARAM;
+}
+
+// target_object of an effect parameter route: the slot id (which stays the
+// same when the chain is reordered) and the index of the parameter.
+inline uint16_t fx_target_object(const size_t slot, const size_t param)
+{
+	return static_cast<uint16_t>(slot * FMPIRE_FX_MAX_PARAMS + param);
+}
+
+inline size_t fx_object_slot(const uint16_t target_object)
+{
+	return target_object / FMPIRE_FX_MAX_PARAMS;
+}
+
+inline size_t fx_object_param(const uint16_t target_object)
+{
+	return target_object % FMPIRE_FX_MAX_PARAMS;
 }
 
 // type: 0 = AM, 1 = FM, 2 = PM, 3 = RM
@@ -117,12 +179,22 @@ enum class ModulatorType : uint8_t
 	LFO,
 };
 
+// What an LFO's phase follows. Envelopes always start with the note.
+enum class LfoMode : uint8_t
+{
+	NOTE,   // restarts with every note, independent in each voice
+	GLOBAL, // one phase for the whole plugin, free running
+	SYNC,   // locked to the host's musical time (length in beats)
+	COUNT,
+};
+
 // The scalar settings of an LFO/envelope (the curve is stored separately).
 // Shared by the UI and the DSP so the state format is defined once.
 struct ModulatorSettings
 {
 	ModulatorType type = ModulatorType::ENVELOPE;
 	bool use_beats = false;
+	LfoMode lfo_mode = LfoMode::NOTE;
 	float length_seconds = 1.0f;
 	float length_beats = 1.0f; // in quarter notes
 	float amount = 1.0f;

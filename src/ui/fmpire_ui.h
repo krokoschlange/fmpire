@@ -12,6 +12,7 @@ USE_NAMESPACE_DISTRHO
 
 namespace fmpire
 {
+class GlobalPanel;
 class GridContainer;
 class KeyboardBar;
 class OscillatorPage;
@@ -58,6 +59,7 @@ private:
 	Ref<GridContainer> grid;
 	Ref<RelativeContainer> top_bar;
 	Ref<Selector> tab_selector;
+	Ref<GlobalPanel> global_panel;
 	Ref<OscillatorPage> oscillator_page;
 	Ref<SourceListPage> mod_page;
 	Ref<SourceListPage> fx_page;

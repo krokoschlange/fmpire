@@ -4,6 +4,7 @@
 #include "button.h"
 #include "modulation_model.h"
 #include "relative_container.h"
+#include "selector.h"
 
 namespace fmpire
 {
@@ -29,6 +30,12 @@ public:
 	// that is actually playing, i.e. the knob modulated by its routes.
 	void set_wavetable_pos(float wt_pos);
 
+	// Noise mode: instead of the wavetable the view shows a selector for the
+	// kind of noise, which reports to `callback`.
+	void set_noise(const bool noise_mode);
+	void set_noise_type(const int type);
+	void set_noise_callback(Selector::Callback* callback);
+
 	void on_modulation_changed() override;
 	void on_route_meter_changed(const size_t slot) override;
 
@@ -39,6 +46,8 @@ protected:
 private:
 	size_t index;
 	bool single;
+	bool noise;
+	size_t noise_type = 0;
 
 	float wavetable_pos;
 
@@ -46,6 +55,7 @@ private:
 	float current_pos() const;
 
 	Ref<Button> edit_button;
+	Ref<Selector> noise_selector;
 	const Wavetable& wavetable;
 	StateManager& state_manager;
 };

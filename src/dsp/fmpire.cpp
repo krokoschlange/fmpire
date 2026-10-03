@@ -2,6 +2,7 @@
 #include "fmpire.h"
 
 #include "defines.h"
+#include "extra/ScopedDenormalDisable.hpp"
 #include "utils.h"
 
 #include <algorithm>
@@ -18,12 +19,17 @@ FMpire::FMpire() :
 	Plugin(FMPIRE_PARAMETER_COUNT, 0, 1),
 	sync_time(false),
 	self_frame(0),
-	volume(1),
+	block_patch(nullptr),
+	held_key_count(0),
+	mono_voice(nullptr),
 	voices(init_array<Voice, FMPIRE_VOICE_COUNT>(
 		Voice(global_sources, this))),
 	current_bpm(120.0f),
+	fx_chain(global_sources),
+	fx_reset_pending(false),
 	last_started_voice(nullptr),
-	modulator_generation(0)
+	modulator_generation(0),
+	fx_sample_rate(getSampleRate())
 {
 	std::fill(voice_map.begin(), voice_map.end(), nullptr);
 	for (std::atomic<float>& meter : route_meters)
@@ -60,6 +66,12 @@ ModRoute make_route(const RouteSettings& settings)
 	route.target = settings.target;
 	route.target_object = settings.target_object;
 	return route;
+}
+
+bool route_uses_fx_slot(const RouteSettings& route, const size_t id)
+{
+	return is_fx_target(route.target)
+		&& fx_object_slot(route.target_object) == id;
 }
 
 bool route_uses_modulator(const RouteSettings& route, const size_t id)
@@ -221,6 +233,182 @@ void FMpire::set_route_state(std::string_view key, std::string_view& state)
 	}
 }
 
+void FMpire::remove_routes_of_fx_slot(const size_t id)
+{
+	for (std::optional<RouteSettings>& route : route_shadows)
+	{
+		if (route && route_uses_fx_slot(*route, id))
+		{
+			route.reset();
+		}
+	}
+}
+
+void FMpire::load_fx_slot(const size_t id, const FxSlotSettings& settings)
+{
+	if (id >= fx_shadows.size())
+	{
+		return;
+	}
+
+	FxShadow& shadow = fx_shadows[id];
+	const bool keep_instance = shadow.exists && shadow.instance
+							&& shadow.settings.type == settings.type;
+
+	// the parameters of another effect are something else entirely
+	if (shadow.exists && shadow.settings.type != settings.type)
+	{
+		remove_routes_of_fx_slot(id);
+	}
+	shadow.settings = settings;
+	if (!keep_instance)
+	{
+		shadow.instance = make_fx_instance(settings.type, fx_sample_rate);
+	}
+
+	if (!shadow.exists)
+	{
+		shadow.exists = true;
+		fx_order.push_back(static_cast<uint8_t>(id));
+	}
+}
+
+void FMpire::remove_fx_slot(const size_t id)
+{
+	if (id >= fx_shadows.size() || !fx_shadows[id].exists)
+	{
+		return;
+	}
+
+	fx_shadows[id].exists = false;
+	fx_shadows[id].instance.reset();
+	std::erase(fx_order, static_cast<uint8_t>(id));
+	remove_routes_of_fx_slot(id);
+}
+
+void FMpire::set_fx_order(const std::vector<uint8_t>& order)
+{
+	std::vector<uint8_t> new_order;
+	std::array<bool, FMPIRE_FX_MAX_SLOTS> placed{};
+
+	for (const uint8_t id : order)
+	{
+		if (id < fx_shadows.size() && fx_shadows[id].exists && !placed[id])
+		{
+			placed[id] = true;
+			new_order.push_back(id);
+		}
+	}
+	for (const uint8_t id : fx_order)
+	{
+		if (!placed[id])
+		{
+			placed[id] = true;
+			new_order.push_back(id);
+		}
+	}
+	fx_order = std::move(new_order);
+}
+
+void FMpire::set_fx_state(std::string_view key, std::string_view& state)
+{
+	key.remove_prefix(strlen(KEY_FX_PREFIX));
+
+	if (key == KEY_FX_ORDER)
+	{
+		set_fx_order(decode_fx_order(state));
+		return;
+	}
+
+	uint32_t id = 0;
+	std::from_chars_result res =
+		std::from_chars(key.data(), key.data() + key.size(), id);
+	if (res.ec != std::errc() || res.ptr == key.data() + key.size()
+		|| id >= fx_shadows.size())
+	{
+		return;
+	}
+	key.remove_prefix(res.ptr - key.data() + 1);
+
+	if (key == KEY_FX_CREATE)
+	{
+		FxSlotSettings settings;
+		settings.decode(state);
+		load_fx_slot(id, settings);
+		return;
+	}
+
+	FxShadow& shadow = fx_shadows[id];
+	if (!shadow.exists)
+	{
+		return;
+	}
+
+	if (key == KEY_FX_REMOVE)
+	{
+		remove_fx_slot(id);
+	}
+	else if (key == KEY_FX_ENABLED)
+	{
+		uint8_t enabled = 1;
+		decode_base64(state, &enabled, sizeof(enabled));
+		shadow.settings.enabled = enabled != 0;
+	}
+	else if (key.starts_with(KEY_FX_PARAM))
+	{
+		key.remove_prefix(strlen(KEY_FX_PARAM));
+
+		uint32_t index = 0;
+		res = std::from_chars(key.data(), key.data() + key.size(), index);
+		const FxTypeInfo& info = fx_type_info(shadow.settings.type);
+		if (res.ec != std::errc() || res.ptr != key.data() + key.size()
+			|| index >= info.param_count)
+		{
+			return;
+		}
+
+		float value = 0.0f;
+		decode_base64(state, reinterpret_cast<uint8_t*>(&value), sizeof(value));
+		const FxParamInfo& param = info.params[index];
+		if (std::isfinite(value))
+		{
+			value = std::clamp(value, param.min, param.max);
+			shadow.settings.values[index] =
+				param.scale == FxScale::STEPPED ? std::round(value) : value;
+		}
+	}
+}
+
+void FMpire::set_global_state(std::string_view key, std::string_view& state)
+{
+	key.remove_prefix(strlen(KEY_GLOBAL_PREFIX));
+
+	uint32_t index = 0;
+	const std::from_chars_result res =
+		std::from_chars(key.data(), key.data() + key.size(), index);
+	if (res.ec != std::errc() || res.ptr != key.data() + key.size()
+		|| index >= global_param_count)
+	{
+		return;
+	}
+
+	float value = 0.0f;
+	decode_base64(state, reinterpret_cast<uint8_t*>(&value), sizeof(value));
+	global_shadow.set(static_cast<GlobalParam>(index), value);
+}
+
+void FMpire::rebuild_fx_instances()
+{
+	for (FxShadow& shadow : fx_shadows)
+	{
+		if (shadow.exists)
+		{
+			shadow.instance =
+				make_fx_instance(shadow.settings.type, fx_sample_rate);
+		}
+	}
+}
+
 void FMpire::restore_everything(std::string_view& state)
 {
 	for (ModulatorShadow& shadow : modulator_shadows)
@@ -231,6 +419,15 @@ void FMpire::restore_everything(std::string_view& state)
 	{
 		route.reset();
 	}
+	for (FxShadow& shadow : fx_shadows)
+	{
+		shadow.exists = false;
+		shadow.instance.reset();
+	}
+	fx_order.clear();
+	global_shadow = GlobalSettings();
+	// the order comes before the slots in the state
+	std::vector<uint8_t> saved_fx_order;
 
 	for (OscillatorState& oscillator : oscillator_states)
 	{
@@ -247,7 +444,7 @@ void FMpire::restore_everything(std::string_view& state)
 
 			if (!load_modulator(id, state))
 			{
-				return;
+				break;
 			}
 		}
 		else if (state.starts_with(ROUTE_DATA_STRING))
@@ -265,9 +462,41 @@ void FMpire::restore_everything(std::string_view& state)
 				oscillator.set_matrix_state(state);
 			}
 		}
+		else if (state.starts_with(FX_ORDER_DATA_STRING))
+		{
+			state.remove_prefix(FX_ORDER_DATA_STRING.size());
+			saved_fx_order = decode_fx_order(state);
+		}
+		else if (state.starts_with(FX_DATA_STRING))
+		{
+			state.remove_prefix(FX_DATA_STRING.size());
+			const uint8_t id = decode_fx_id(state);
+			FxSlotSettings settings;
+			settings.decode(state);
+			load_fx_slot(id, settings);
+		}
+		else if (state.starts_with(GLOBAL_DATA_STRING))
+		{
+			state.remove_prefix(GLOBAL_DATA_STRING.size());
+			global_shadow.decode(state);
+		}
 		else
 		{
-			return;
+			break;
+		}
+	}
+
+	set_fx_order(saved_fx_order);
+
+	// the routes come before the slots in the state: drop those that target an
+	// effect that isn't there
+	for (std::optional<RouteSettings>& route : route_shadows)
+	{
+		if (route && is_fx_target(route->target)
+			&& (fx_object_slot(route->target_object) >= fx_shadows.size()
+				|| !fx_shadows[fx_object_slot(route->target_object)].exists))
+		{
+			route.reset();
 		}
 	}
 }
@@ -306,6 +535,20 @@ void FMpire::build_patch(Patch& patch) const
 	{
 		patch.routes[slot] = route_shadows[slot] ? make_route(*route_shadows[slot])
 												 : ModRoute();
+	}
+
+	patch.globals = global_shadow;
+
+	patch.fx_slots.resize(fx_order.size());
+	for (size_t index = 0; index < fx_order.size(); index++)
+	{
+		const FxShadow& shadow = fx_shadows[fx_order[index]];
+		FxSlot& slot = patch.fx_slots[index];
+		slot.id = fx_order[index];
+		slot.type = shadow.settings.type;
+		slot.enabled = shadow.settings.enabled;
+		slot.values = shadow.settings.values;
+		slot.instance = shadow.instance;
 	}
 }
 
@@ -357,10 +600,11 @@ void FMpire::initParameter(uint32_t index, Parameter& parameter)
 			return;
 		}
 
-		const bool is_playhead = index >= FMPIRE_PLAYHEAD_BASE;
+		size_t meter_slot = 0;
+		const bool is_meter = parameter_route_meter(index, meter_slot);
+		const bool is_playhead = !is_meter;
 		const uint32_t number =
-			(is_playhead ? index - FMPIRE_PLAYHEAD_BASE : index - FMPIRE_METER_BASE)
-			+ 1;
+			(is_meter ? meter_slot : index - FMPIRE_PLAYHEAD_BASE) + 1;
 		char meter_name[32];
 		std::snprintf(meter_name,
 					  sizeof(meter_name),
@@ -413,10 +657,10 @@ float FMpire::getParameterValue(uint32_t index) const
 		{
 			return 0.0f;
 		}
-		return index >= FMPIRE_PLAYHEAD_BASE
-				 ? playheads[index - FMPIRE_PLAYHEAD_BASE].load(
-					 std::memory_order_relaxed)
-				 : route_meters[index - FMPIRE_METER_BASE].load(
+		size_t meter_slot = 0;
+		return parameter_route_meter(index, meter_slot)
+				 ? route_meters[meter_slot].load(std::memory_order_relaxed)
+				 : playheads[index - FMPIRE_PLAYHEAD_BASE].load(
 					 std::memory_order_relaxed);
 	}
 	return global_sources.macros[index].load(std::memory_order_relaxed);
@@ -494,6 +738,15 @@ String FMpire::getState(const char* key) const
 			settings.slot = slot;
 			data += String(ROUTE_DATA_STRING + settings.encode());
 		}
+
+		// last, so a build that doesn't know the effects stops reading here
+		data += String(FX_ORDER_DATA_STRING + encode_fx_order(fx_order));
+		for (const uint8_t id : fx_order)
+		{
+			data += String(FX_DATA_STRING + encode_fx_id(id)
+						   + fx_shadows[id].settings.encode());
+		}
+		data += String(GLOBAL_DATA_STRING + global_shadow.encode());
 		std::cout << "GET EVERYTHING\n";
 		std::cout << data;
 		std::cout << std::endl;
@@ -522,6 +775,14 @@ void FMpire::setState(const char* key, const char* value)
 	{
 		set_route_state(key_view, state);
 	}
+	else if (key_view.starts_with(KEY_FX_PREFIX))
+	{
+		set_fx_state(key_view, state);
+	}
+	else if (key_view.starts_with(KEY_GLOBAL_PREFIX))
+	{
+		set_global_state(key_view, state);
+	}
 	else if (key_view.starts_with(KEY_OSC_PREFIX))
 	{
 		key_view.remove_prefix(strlen(KEY_OSC_PREFIX));
@@ -544,12 +805,31 @@ void FMpire::setState(const char* key, const char* value)
 	patches.publish();
 }
 
+void FMpire::activate()
+{
+	fx_reset_pending.store(true, std::memory_order_relaxed);
+}
+
+void FMpire::sampleRateChanged(double new_sample_rate)
+{
+	const std::lock_guard<std::mutex> lock(state_mutex);
+
+	fx_sample_rate = new_sample_rate;
+	rebuild_fx_instances();
+
+	build_patch(patches.write_buffer());
+	patches.publish();
+}
+
 void FMpire::run(const float** inputs,
 				 float** outputs,
 				 uint32_t frames,
 				 const MidiEvent* midiEvents,
 				 uint32_t midiEventCount)
 {
+	// the feedback paths of the effects decay into denormals
+	ScopedDenormalDisable denormals_disabled;
+
 	float* const left = outputs[0];
 	float* const right = outputs[1];
 
@@ -557,9 +837,15 @@ void FMpire::run(const float** inputs,
 	std::fill(right, right + frames, 0);
 
 	const Patch& patch = patches.read();
+	block_patch = &patch;
 	for (Voice& voice : voices)
 	{
 		voice.set_patch(patch);
+	}
+
+	if (fx_reset_pending.exchange(false, std::memory_order_relaxed))
+	{
+		fx_chain.reset(patch);
 	}
 
 	const TimePosition& timepos = getTimePosition();
@@ -571,6 +857,28 @@ void FMpire::run(const float** inputs,
 					? (float) timepos.bbt.beatsPerMinute
 					: 120.0f;
 
+	// host position in quarter notes, for the LFOs that sync to it
+	double quarters = -1.0;
+	const double seconds =
+		timepos.playing ? (double) timepos.frame / getSampleRate() : -1.0;
+	if (timepos.playing && timepos.bbt.valid && timepos.bbt.ticksPerBeat > 0.0
+		&& timepos.bbt.beatType > 0.0f)
+	{
+		const TimePosition::BarBeatTick& bbt = timepos.bbt;
+		const double bar_start_beats =
+			bbt.barStartTick > 0.0 ? bbt.barStartTick / bbt.ticksPerBeat
+								   : (bbt.bar - 1) * (double) bbt.beatsPerBar;
+		const double beats =
+			bar_start_beats + (bbt.beat - 1) + bbt.tick / bbt.ticksPerBeat;
+		quarters = beats * 4.0 / bbt.beatType;
+	}
+	lfo_clock.begin_block(patch.modulators,
+						  frames,
+						  quarters,
+						  seconds,
+						  current_bpm,
+						  static_cast<float>(getSampleRate()));
+
 	for (size_t event_idx = 0; event_idx < midiEventCount; event_idx++)
 	{
 		on_midi_event(midiEvents[event_idx]);
@@ -578,8 +886,15 @@ void FMpire::run(const float** inputs,
 
 	for (size_t voice_idx = 0; voice_idx < voices.size(); voice_idx++)
 	{
-		voices[voice_idx].run(outputs, frames, current_bpm);
+		voices[voice_idx].run(outputs, frames, current_bpm, lfo_clock);
 	}
+
+	fx_chain.run(patch,
+				 outputs,
+				 frames,
+				 current_bpm,
+				 static_cast<float>(getSampleRate()),
+				 lfo_clock);
 
 	publish_meters(patch);
 }
@@ -608,21 +923,35 @@ void FMpire::publish_meters(const Patch& patch)
 	for (size_t slot = 0; slot < route_meters.size(); slot++)
 	{
 		float offset = 0.0f;
-		if (display_voice && slot < route_count && patch.routes[slot].active)
+		if (slot < route_count && patch.routes[slot].active)
 		{
 			const ModRoute& route = patch.routes[slot];
-			offset = std::clamp(display_voice->get_modulation_offset(
-									route.target,
-									route.target_object),
-								-1.0f,
-								1.0f);
+			if (is_fx_target(route.target))
+			{
+				// the effects are modulated by the chain, with or without a
+				// voice
+				offset = fx_chain.get_modulation_offset(route.target_object);
+			}
+			else if (is_global_target(route.target))
+			{
+				offset = fx_chain.get_global_offset(route.target_object);
+			}
+			else if (display_voice)
+			{
+				offset =
+					display_voice->get_modulation_offset(route.target,
+														 route.target_object);
+			}
+			offset = std::clamp(offset, -1.0f, 1.0f);
 		}
 		route_meters[slot].store(offset, std::memory_order_relaxed);
 	}
 
 	for (size_t id = 0; id < playheads.size(); id++)
 	{
-		playheads[id].store(display_voice ? display_voice->get_playhead(id) : -1.0f,
+		// without a voice, an LFO that drives effects still plays in the chain
+		playheads[id].store(display_voice ? display_voice->get_playhead(id)
+										  : fx_chain.get_playhead(patch, id),
 							std::memory_order_relaxed);
 	}
 }
@@ -678,8 +1007,60 @@ void FMpire::on_midi_event(const MidiEvent& event)
 	}
 }
 
+void FMpire::remove_held_key(const int note)
+{
+	size_t kept = 0;
+	for (size_t index = 0; index < held_key_count; index++)
+	{
+		if (held_keys[index] != note)
+		{
+			held_keys[kept++] = held_keys[index];
+		}
+	}
+	held_key_count = kept;
+}
+
+float FMpire::portamento_time() const
+{
+	return global_param_modulated(
+		GlobalParam::PORTAMENTO_TIME,
+		block_patch->globals.get(GlobalParam::PORTAMENTO_TIME),
+		fx_chain.get_global_offset(
+			static_cast<size_t>(GlobalParam::PORTAMENTO_TIME)));
+}
+
+void FMpire::glide_mono_voice(const int note)
+{
+	const int previous_note = mono_voice->get_note();
+	if (voice_map[previous_note] == mono_voice)
+	{
+		voice_map[previous_note] = nullptr;
+	}
+	// the note's own (releasing) voice, if any, just plays out
+	voice_map[note] = mono_voice;
+	mono_voice->glide_to(note, portamento_time(), getSampleRate());
+}
+
 void FMpire::on_note_off(const uint32_t offset, const int note)
 {
+	fx_chain.note_off(note);
+
+	const bool portamento =
+		block_patch->globals.get(GlobalParam::PORTAMENTO_ENABLED) >= 0.5f;
+	const bool sounding_key = mono_voice && voice_map[note] == mono_voice;
+	remove_held_key(note);
+
+	if (sounding_key)
+	{
+		if (portamento && held_key_count > 0)
+		{
+			// back to the key that was pressed before, still held
+			glide_mono_voice(held_keys[held_key_count - 1]);
+			return;
+		}
+		mono_voice = nullptr;
+	}
+
 	if (voice_map[note])
 	{
 		Voice* voice = voice_map[note];
@@ -691,6 +1072,21 @@ void FMpire::on_note_on(const uint32_t offset,
 						const int note,
 						const float velocity)
 {
+	fx_chain.note_on(note, velocity);
+
+	remove_held_key(note);
+	held_keys[held_key_count++] = note;
+
+	// Portamento (legato): while another key is held, its voice goes on to
+	// the new note, gliding from where it is, instead of a new voice starting.
+	// After a gap there is no glide, the note starts like any other.
+	if (block_patch->globals.get(GlobalParam::PORTAMENTO_ENABLED) >= 0.5f
+		&& mono_voice && mono_voice->is_active() && !mono_voice->is_stopping())
+	{
+		glide_mono_voice(note);
+		return;
+	}
+
 	// A retriggered note lets the old voice ring out its release (cutting it
 	// off would click, the envelope is usually not at zero yet); it just stops
 	// being the voice of the note.
@@ -703,30 +1099,48 @@ void FMpire::on_note_on(const uint32_t offset,
 		voice_map[note] = nullptr;
 	}
 
-	Voice* voice = nullptr;
 	if (free_voice_queue.empty())
 	{
-		voice = &voices[0];
-	}
-	else
-	{
-		voice = free_voice_queue.front();
-		free_voice_queue.pop();
+		// Steal a voice: one that is already releasing if there is one, the
+		// oldest otherwise. Killing hands it to the free pool, so it is the
+		// one taken from there right below.
+		Voice* victim = nullptr;
+		for (Voice& candidate : voices)
+		{
+			if (!candidate.is_active())
+			{
+				continue;
+			}
+			if (!victim
+				|| (candidate.is_stopping() && !victim->is_stopping())
+				|| (candidate.is_stopping() == victim->is_stopping()
+					&& candidate.get_age() > victim->get_age()))
+			{
+				victim = &candidate;
+			}
+		}
+		if (!victim)
+		{
+			return;
+		}
+		victim->kill();
 	}
 
-	if (voice->is_active())
-	{
-		voice->kill();
-	}
+	Voice* voice = free_voice_queue.front();
+	free_voice_queue.pop();
+
 	voice_map[note] = voice;
 	voice->start(offset, note, velocity, getSampleRate(), current_bpm);
 	last_started_voice = voice;
+	mono_voice = voice;
 }
 
 void FMpire::on_poly_aftertouch(const uint32_t offset,
 								const int note,
 								const float pressure)
 {
+	fx_chain.set_poly_pressure(note, pressure);
+
 	if (voice_map[note])
 	{
 		voice_map[note]->set_poly_pressure(pressure);
@@ -765,19 +1179,25 @@ void FMpire::on_midi_control(const uint32_t offset,
 
 void FMpire::on_all_sound_off()
 {
+	fx_chain.all_notes_off();
 	for (Voice& voice : voices)
 	{
 		voice.kill();
 	}
 	std::fill(voice_map.begin(), voice_map.end(), nullptr);
+	held_key_count = 0;
+	mono_voice = nullptr;
 }
 
 void FMpire::on_all_notes_off()
 {
+	fx_chain.all_notes_off();
 	for (Voice& voice : voices)
 	{
 		voice.stop(0);
 	}
+	held_key_count = 0;
+	mono_voice = nullptr;
 }
 
 void FMpire::on_voice_ended(Voice* const voice)
@@ -786,6 +1206,10 @@ void FMpire::on_voice_ended(Voice* const voice)
 	if (voice_map[voice->get_note()] == voice)
 	{
 		voice_map[voice->get_note()] = nullptr;
+	}
+	if (mono_voice == voice)
+	{
+		mono_voice = nullptr;
 	}
 	free_voice_queue.push(voice);
 }

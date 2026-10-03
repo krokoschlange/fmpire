@@ -354,10 +354,19 @@ void IntEditor::onDisplay()
 						  getHeight(),
 						  true);
 	}
+
+	if (irrelevant)
+	{
+		draw_irrelevant_overlay(context);
+	}
 }
 
 bool IntEditor::onMouse(const MouseEvent& event)
 {
+	if (irrelevant)
+	{
+		return false;
+	}
 	if (event.button == 1 && !event.press)
 	{
 		press_state = MouseState::NONE;
@@ -422,6 +431,10 @@ bool IntEditor::onMouse(const MouseEvent& event)
 
 bool IntEditor::onMotion(const MotionEvent& event)
 {
+	if (irrelevant)
+	{
+		return false;
+	}
 	if (contains_clipped(event.pos))
 	{
 		show_tooltip(tooltip,

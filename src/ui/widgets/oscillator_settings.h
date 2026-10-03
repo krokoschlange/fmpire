@@ -5,6 +5,7 @@
 #include "grid_container.h"
 #include "int_editor.h"
 #include "knob.h"
+#include "selector.h"
 
 namespace fmpire
 {
@@ -19,7 +20,8 @@ class OscillatorSettings :
 	public GridContainer,
 	public Button::Callback,
 	public IntEditor::Callback,
-	public Knob::Callback
+	public Knob::Callback,
+	public Selector::Callback
 {
 public:
 	OscillatorSettings(Widget* parent,
@@ -39,6 +41,10 @@ public:
 	virtual void drag_ended(Knob* const knob) override;
 	virtual void value_changed(Knob* const knob, const float value) override;
 
+	virtual void on_selected(Selector* const selector,
+							 const int type_index,
+							 const std::string& option) override;
+
 	WavetableCreator* get_wavetable_creator() const;
 	Wavetable* get_wavetable() const;
 
@@ -51,6 +57,7 @@ private:
 	Ref<WavetableCreator> wavetable_creator;
 	Ref<AspectRatioContainer> active_square;
 	Ref<Button> active;
+	Ref<Button> noise_button;
 	Ref<Label> label;
 	Ref<WavetableView> wavetable_view;
 	Ref<Knob> volume;
@@ -65,6 +72,9 @@ private:
 	Ref<Knob> unison_detune;
 	Ref<Knob> unison_spread;
 	Ref<Knob> unison_phase_random;
+
+	// Switches the view and the controls between wavetable and noise mode.
+	void set_noise_mode(const bool noise);
 
 	std::string create_key(const std::string& subkey);
 	int octave_shift;

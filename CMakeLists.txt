@@ -35,12 +35,25 @@ dpf_add_plugin(fmpire
 	UI_TYPE cairo
 	USE_FILE_BROWSER
 	FILES_DSP
+		src/dsp/effects/chorus.cpp
+		src/dsp/effects/distortion.cpp
+		src/dsp/effects/echo.cpp
+		src/dsp/effects/eq.cpp
+		src/dsp/effects/filter.cpp
+		src/dsp/effects/multiband.cpp
+		src/dsp/effects/phaser.cpp
+		src/dsp/effects/reverb.cpp
 		src/dsp/fmpire.cpp
+		src/dsp/fx_chain.cpp
+		src/dsp/fx_instance.cpp
+		src/dsp/lfo_clock.cpp
 		src/dsp/modulator.cpp
+		src/dsp/modulator_voice.cpp
 		src/dsp/oscillator.cpp
 		src/dsp/voice.cpp
 		src/common/FftRealPair.cpp
 		src/common/curve.cpp
+		src/common/fx_types.cpp
 		src/common/mod_types.cpp
 		src/common/utils.cpp
 		src/common/waveform.cpp
@@ -50,6 +63,7 @@ dpf_add_plugin(fmpire
 	FILES_UI
 		src/common/FftRealPair.cpp
 		src/common/curve.cpp
+		src/common/fx_types.cpp
 		src/common/mod_types.cpp
 		src/common/utils.cpp
 		src/common/waveform.cpp
@@ -58,6 +72,7 @@ dpf_add_plugin(fmpire
 		src/common/wavetable_creator.cpp
 		src/ui/double_click.cpp
 		src/ui/fmpire_ui.cpp
+		src/ui/fx_model.cpp
 		src/ui/modulation_model.cpp
 		src/ui/state_manager.cpp
 		src/ui/wavetable_history.cpp
@@ -69,6 +84,11 @@ dpf_add_plugin(fmpire
 		src/ui/widgets/draw_operations.cpp
 		src/ui/widgets/fmpire_widget.cpp
 		src/ui/widgets/fmpire_window.cpp
+		src/ui/widgets/fx_page.cpp
+		src/ui/widgets/fx_response_view.cpp
+		src/ui/widgets/fx_slot_list.cpp
+		src/ui/widgets/fx_slot_panel.cpp
+		src/ui/widgets/global_panel.cpp
 		src/ui/widgets/grid_container.cpp
 		src/ui/widgets/harmonic_editor.cpp
 		src/ui/widgets/image_button.cpp

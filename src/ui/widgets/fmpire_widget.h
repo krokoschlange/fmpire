@@ -26,6 +26,19 @@ public:
 
 	virtual void on_focus_lost() {}
 
+	// A control that has no effect in the current state (e.g. the pitch of a
+	// noise oscillator): it is drawn hatched and ignores the mouse.
+	void set_irrelevant(const bool value);
+	inline bool is_irrelevant() const { return irrelevant; }
+
+	// Gives the widget a motion event that was not found by DPF's own
+	// dispatch (see FMpireWindow::set_mouse_grab); `event.pos` is relative to
+	// the widget, as in onMotion.
+	bool handle_grabbed_motion(const MotionEvent& event)
+	{
+		return onMotion(event);
+	}
+
 	inline float get_clip_radius() const { return clip_radius; }
 
 	inline Corner get_clip_corners() const { return clip_corners; }
@@ -57,7 +70,12 @@ protected:
 
 	void clip();
 
+	// The hatching of an irrelevant control, to be drawn last.
+	void draw_irrelevant_overlay(const GraphicsContext& context) const;
+
 	FMpireWindow* window;
+
+	bool irrelevant = false;
 
 	Rectangle<float> clip_area;
 	float clip_radius;

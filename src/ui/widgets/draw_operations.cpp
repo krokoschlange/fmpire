@@ -158,7 +158,8 @@ void draw_text(const GraphicsContext& context,
 			   const Anchor anchor,
 			   const float x,
 			   const float y,
-			   const bool full_center)
+			   const bool full_center,
+			   const float outline_width)
 {
 	cairo_t* const handle = ((const CairoGraphicsContext&) context).handle;
 
@@ -227,7 +228,18 @@ void draw_text(const GraphicsContext& context,
 				   - vertical * (font_xtents.ascent + font_xtents.descent) / 2;
 	}
 	cairo_move_to(handle, x + x_offset, y + y_offset);
-	cairo_show_text(handle, text);
+	if (outline_width > 0.0f)
+	{
+		cairo_new_path(handle);
+		cairo_move_to(handle, x + x_offset, y + y_offset);
+		cairo_text_path(handle, text);
+		cairo_set_line_width(handle, outline_width);
+		cairo_stroke(handle);
+	}
+	else
+	{
+		cairo_show_text(handle, text);
+	}
 }
 
 void draw_text_clipped(const GraphicsContext& context,

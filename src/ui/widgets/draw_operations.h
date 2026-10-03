@@ -70,7 +70,10 @@ void draw_text(const GraphicsContext& context,
 			   const Anchor anchor,
 			   const float x,
 			   const float y,
-			   const bool full_center = false);
+			   const bool full_center = false,
+			   // > 0: stroke the outline of the glyphs with this line width
+			   // instead of filling them
+			   const float outline_width = 0.0f);
 
 // Like draw_text, but clips drawing to the given rectangle first, so text
 // that doesn't fit is cut off instead of silently resized.

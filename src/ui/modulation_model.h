@@ -97,8 +97,8 @@ public:
 
 	// Live modulation: how far the DSP currently moves the target of the
 	// route in `slot` away from its knob value (-1..1, in knob units; the
-	// same for all routes of one target). Only the first FMPIRE_METER_COUNT
-	// slots are reported; the others read as 0. UI-only, sends nothing.
+	// same for all routes of one target). Only the first
+	// FMPIRE_ROUTE_METER_COUNT slots are reported; the others read as 0. UI-only, sends nothing.
 	float get_route_meter(const size_t slot) const;
 	void set_route_meter(const size_t slot, const float value);
 
@@ -124,6 +124,11 @@ public:
 						  const size_t carrier,
 						  const float value);
 
+	// Drops the routes that modulate parameters of the effect slot (it was
+	// removed or got another effect). Sends nothing: the DSP does the same
+	// when it handles the change of the slot.
+	void remove_routes_of_fx_slot(const size_t id);
+
 	// The sections that follow the oscillators in the full state; replaces the
 	// current contents and does not send anything.
 	void parse_state(std::string_view& state);
@@ -134,7 +139,7 @@ private:
 	std::vector<std::optional<RouteSettings>> routes;
 	std::array<float, matrix_type_count * FMPIRE_OSC_COUNT * FMPIRE_OSC_COUNT>
 		matrix_depths;
-	std::array<float, FMPIRE_METER_COUNT> route_meters;
+	std::array<float, FMPIRE_ROUTE_METER_COUNT> route_meters;
 	std::array<float, FMPIRE_PLAYHEAD_COUNT> playheads;
 	std::vector<Listener*> listeners;
 	size_t selected_modulator;

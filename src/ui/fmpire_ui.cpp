@@ -2,6 +2,8 @@
 
 #include <algorithm>
 
+#include "fx_page.h"
+#include "global_panel.h"
 #include "grid_container.h"
 #include "keyboard_bar.h"
 #include "modulation_matrix.h"
@@ -39,6 +41,10 @@ FMpireUI::FMpireUI() :
 	tab_selector->set_font_role(font_role::NAV);
 	top_bar->put(tab_selector, 0.25, 0, 0.5, 1);
 
+	// in the top bar, so it stays visible on every page
+	global_panel = new GlobalPanel(top_bar, state_manager);
+	top_bar->put(global_panel, 0.77, 0.05, 0.22, 0.9);
+
 	oscillator_page = new OscillatorPage(grid, state_manager);
 	grid->put(oscillator_page, 1, 0);
 
@@ -46,7 +52,8 @@ FMpireUI::FMpireUI() :
 	mod_page->set_body(new ModulationMatrix(mod_page, state_manager));
 	grid->put(mod_page, 1, 0);
 
-	fx_page = new SourceListPage(grid, state_manager, "Effects - coming soon");
+	fx_page = new SourceListPage(grid, state_manager, "");
+	fx_page->set_body(new FxPage(fx_page, state_manager));
 	grid->put(fx_page, 1, 0);
 
 	wavetable_editor = new WavetableEditor(grid, state_manager);
@@ -77,13 +84,11 @@ void FMpireUI::parameterChanged(uint32_t index, float value)
 	{
 		state_manager.on_macro_changed(index, value);
 	}
-	else if (index < FMPIRE_PLAYHEAD_BASE)
+	else if (size_t slot = 0; parameter_route_meter(index, slot))
 	{
-		state_manager.get_modulation().set_route_meter(index
-														   - FMPIRE_METER_BASE,
-													   value);
+		state_manager.get_modulation().set_route_meter(slot, value);
 	}
-	else if (index < FMPIRE_PARAMETER_COUNT)
+	else if (index >= FMPIRE_PLAYHEAD_BASE && index < FMPIRE_EXTRA_METER_BASE)
 	{
 		state_manager.get_modulation().set_playhead(index
 														- FMPIRE_PLAYHEAD_BASE,
@@ -130,12 +135,31 @@ bool FMpireUI::onMouse(const MouseEvent& event)
 		}
 	}
 
+	if (!event.press && event.button == 1)
+	{
+		set_mouse_grab(nullptr);
+	}
+
 	return is_handled;
 }
 
 bool FMpireUI::onMotion(const MotionEvent& event)
 {
 	get_tooltip().handle_motion(event);
+
+	if (FMpireWidget* const grab = get_mouse_grab())
+	{
+		MotionEvent grabbed = event;
+		grabbed.pos = Point<double>(event.absolutePos.getX() - grab->getAbsoluteX()
+										+ grab->getMargin().getX(),
+									event.absolutePos.getY() - grab->getAbsoluteY()
+										+ grab->getMargin().getY());
+		if (grab->handle_grabbed_motion(grabbed))
+		{
+			return true;
+		}
+	}
+
 	return UI::onMotion(event);
 }
 

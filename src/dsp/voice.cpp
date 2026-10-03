@@ -20,6 +20,7 @@ OscillatorVoice::OscillatorVoice() :
 	last_sample(0.0f),
 	reference_index(0),
 	base_frequency(440.0f),
+	pitch_factor(1.0f),
 	volume(0.0f),
 	wavetable_position(0.0f),
 	detune(0.5f),
@@ -60,7 +61,14 @@ void OscillatorVoice::init(std::default_random_engine& rand,
 		unison_phases[unison_voice] = phase;
 	}
 
+	noise_source.seed(static_cast<uint32_t>(rand()));
+	for (NoiseColor& color : noise_colors)
+	{
+		color.reset();
+	}
+
 	base_frequency = 440.0f * std::exp2f((float) (note - 69) / 12.0f);
+	pitch_factor = 1.0f;
 
 	last_sample = 0.0f;
 	last_unison_size = 0;
@@ -228,8 +236,11 @@ void OscillatorVoice::run_one_sample(float& left,
 	for (size_t unison_voice = 0; unison_voice < oscillator->params.unison_size;
 		 unison_voice++)
 	{
-		float smpl = oscillator->sample(unison_phases[unison_voice] + cross.phase,
-										wavetable_position_now);
+		float smpl = oscillator->params.noise
+					   ? noise_colors[unison_voice].next(oscillator->params.noise_type,
+														 noise_source)
+					   : oscillator->sample(unison_phases[unison_voice] + cross.phase,
+											wavetable_position_now);
 
 		// AM and RM; what other oscillators get to modulate with
 		smpl *= cross.gain;
@@ -262,7 +273,8 @@ void OscillatorVoice::run_one_sample(float& left,
 		float detune_shift =
 			-2.0f + 4.0f * detune_now + uni_det + (float) note_shift / 12.0f;
 		float detune_factor = std::exp2f(detune_shift);
-		float freq = base_frequency * detune_factor * cross.frequency;
+		float freq =
+			base_frequency * pitch_factor * detune_factor * cross.frequency;
 		float& phase = unison_phases[unison_voice];
 		phase += freq / samplerate;
 		phase -= std::floor(phase);
@@ -282,149 +294,9 @@ void OscillatorVoice::refresh_base_values()
 
 namespace
 {
-// Modulators every voice has playback state for from the start; more are
-// added when a patch needs them.
-constexpr size_t initial_modulator_capacity = 64;
-
 // Fade-out at the end of a note, after note off.
 constexpr float voice_fade_seconds = 0.005f;
-
-// Time constant for smoothing the jump when an envelope's release starts from
-// the level it was at when the key was let go.
-constexpr float release_fade_seconds = 0.004f;
-
-// The speed-modulation range: a full-scale contribution changes the LFO/ENV
-// speed by this many octaves.
-constexpr float speed_modulation_octaves = 4.0f;
 } // namespace
-
-ModulatorVoice::ModulatorVoice() :
-	generation(0),
-	samplerate(44100.0f),
-	release_decay(0.99f),
-	position(0.0f),
-	released(false),
-	value(0.0f),
-	gain(0.0f),
-	release_offset(0.0f),
-	amount_offset(0.0f),
-	speed_offset(0.0f)
-{
-}
-
-void ModulatorVoice::init(const Modulator& mod, const float rate)
-{
-	generation = mod.get_generation();
-	samplerate = rate;
-	release_decay = std::exp(-1.0f / (release_fade_seconds * rate));
-
-	position = 0.0f;
-	released = false;
-	release_offset = 0.0f;
-	clear_modulation();
-
-	gain = mod.get_amount();
-	value = Curve::lookup(mod.get_table(),
-						  mod.get_type() == Modulator::Type::LFO
-							  ? mod.get_phase_offset()
-							  : 0.0f);
-}
-
-void ModulatorVoice::process(const Modulator& mod, const float bpm)
-{
-	const float* table = mod.get_table();
-
-	gain = std::clamp(mod.get_amount() + amount_offset, 0.0f, 1.0f);
-
-	const float speed = std::exp2(std::clamp(speed_offset, -1.0f, 1.0f)
-								  * speed_modulation_octaves);
-	const float step = speed / (mod.get_length_seconds(bpm) * samplerate);
-
-	if (mod.get_type() == Modulator::Type::LFO)
-	{
-		float phase = position + mod.get_phase_offset();
-		phase -= std::floor(phase);
-		value = Curve::lookup(table, phase);
-
-		position += step;
-		position -= std::floor(position);
-		return;
-	}
-
-	value = std::clamp(Curve::lookup(table, position) + release_offset,
-					   0.0f,
-					   1.0f);
-	release_offset *= release_decay;
-
-	// hold at the sustain point until note off, then play out to the end
-	const float limit = released ? 1.0f : mod.get_sustain_pos();
-	position = std::min(position + step, limit);
-}
-
-void ModulatorVoice::release(const Modulator& mod)
-{
-	if (released)
-	{
-		return;
-	}
-	released = true;
-
-	if (mod.get_type() != Modulator::Type::ENVELOPE)
-	{
-		return;
-	}
-
-	// Continue from the point of the release section that matches the current
-	// level, so letting go early (or late) doesn't jump.
-	const float* table = mod.get_table();
-	const float level = value;
-
-	size_t index = std::min(
-		static_cast<size_t>(mod.get_sustain_pos() * Curve::table_size),
-		Curve::table_size);
-	while (index < Curve::table_size && table[index] > level)
-	{
-		index++;
-	}
-
-	position = static_cast<float>(index) / Curve::table_size;
-	release_offset = level - table[index];
-}
-
-void ModulatorVoice::add_modulation(const TargetType target, const float amount)
-{
-	if (target == TargetType::MOD_AMOUNT)
-	{
-		amount_offset += amount;
-	}
-	else if (target == TargetType::MOD_FREQ)
-	{
-		speed_offset += amount;
-	}
-}
-
-float ModulatorVoice::get_modulation(const TargetType target) const
-{
-	if (target == TargetType::MOD_AMOUNT)
-	{
-		return amount_offset;
-	}
-	if (target == TargetType::MOD_FREQ)
-	{
-		return speed_offset;
-	}
-	return 0.0f;
-}
-
-float ModulatorVoice::get_playhead(const Modulator& mod) const
-{
-	if (mod.get_type() == Modulator::Type::LFO)
-	{
-		const float phase = position + mod.get_phase_offset();
-		return phase - std::floor(phase);
-	}
-	return position;
-}
 
 Voice::Voice(GlobalSources& global_sources, VoiceEndedCallback* ended_cb) :
 	active(false),
@@ -438,6 +310,8 @@ Voice::Voice(GlobalSources& global_sources, VoiceEndedCallback* ended_cb) :
 	ended_callback(ended_cb),
 	volume(1)
 {
+	glide_offset = 0.0f;
+	glide_step = 0.0f;
 }
 
 Voice::Voice(const Voice& voice) :
@@ -452,6 +326,8 @@ Voice::Voice(const Voice& voice) :
 	ended_callback(voice.ended_callback),
 	volume(1)
 {
+	glide_offset = 0.0f;
+	glide_step = 0.0f;
 }
 
 Voice::~Voice() noexcept
@@ -555,6 +431,9 @@ void Voice::start(const size_t offset,
 		osc_voice.init(rand, note, rate);
 	}
 
+	glide_offset = 0.0f;
+	glide_step = 0.0f;
+
 	const std::vector<Modulator>& modulators = patch->modulators;
 	const size_t mod_count = modulators.size();
 	for (size_t mod_idx = 0; mod_idx < mod_count; mod_idx++)
@@ -571,6 +450,33 @@ void Voice::start(const size_t offset,
 	stop_voice = false;
 }
 
+void Voice::glide_to(const int new_note,
+					 const float glide_seconds,
+					 const float rate)
+{
+	const float pitch_now = get_pitch();
+	note = new_note;
+	sources.key = std::clamp(new_note, 0, 127) / 127.0f;
+	for (OscillatorVoice& osc_voice : oscillator_voices)
+	{
+		osc_voice.set_note(new_note);
+	}
+
+	glide_offset = pitch_now - static_cast<float>(new_note);
+	const float glide_samples = glide_seconds * rate;
+	if (glide_samples < 1.0f)
+	{
+		glide_offset = 0.0f;
+	}
+	glide_step = std::fabs(glide_offset) / std::max(glide_samples, 1.0f);
+
+	const float factor = std::exp2f(glide_offset / 12.0f);
+	for (OscillatorVoice& osc_voice : oscillator_voices)
+	{
+		osc_voice.set_pitch_factor(factor);
+	}
+}
+
 void Voice::stop(const size_t delay)
 {
 	stop_voice = true;
@@ -579,60 +485,23 @@ void Voice::stop(const size_t delay)
 
 void Voice::kill()
 {
+	// the callback returns the voice to the free pool, which must happen
+	// exactly once per start
+	if (!active)
+	{
+		return;
+	}
 	active = false;
 	ended_callback->on_voice_ended(this);
 }
 
-bool Voice::read_source(const SourceId& source,
-						const size_t mod_count,
-						float& value,
-						float& gain) const
+bool Voice::read_source(const SourceId& source, float& value, float& gain) const
 {
-	gain = 1.0f;
-
-	switch (source.type)
-	{
-	case SourceType::MODULATOR:
-		if (source.index >= mod_count
-			|| !patch->modulators[source.index].is_enabled())
-		{
-			return false;
-		}
-		value = modulator_voices[source.index].get_value();
-		gain = modulator_voices[source.index].get_gain();
-		return true;
-	case SourceType::MACRO:
-		if (source.index >= FMPIRE_MACRO_COUNT)
-		{
-			return false;
-		}
-		value = globals.macros[source.index].load(std::memory_order_relaxed);
-		return true;
-	case SourceType::MIDI_CC:
-		if (source.index >= globals.cc.size())
-		{
-			return false;
-		}
-		value = globals.cc[source.index];
-		return true;
-	case SourceType::PITCH_BEND:
-		value = globals.pitch_bend;
-		return true;
-	case SourceType::CHANNEL_PRESSURE:
-		value = globals.channel_pressure;
-		return true;
-	case SourceType::POLY_PRESSURE:
-		value = sources.poly_pressure;
-		return true;
-	case SourceType::VELOCITY:
-		value = sources.velocity;
-		return true;
-	case SourceType::KEY:
-		value = sources.key;
-		return true;
-	default:
-		return false;
-	}
+	return resolve_source(
+		source,
+		SourceContext{globals, sources, patch->modulators, modulator_voices},
+		value,
+		gain);
 }
 
 void Voice::apply_routes(const size_t mod_count, const size_t route_count)
@@ -647,7 +516,7 @@ void Voice::apply_routes(const size_t mod_count, const size_t route_count)
 
 		float value = 0.0f;
 		float gain = 1.0f;
-		if (!read_source(route.source, mod_count, value, gain))
+		if (!read_source(route.source, value, gain))
 		{
 			continue;
 		}
@@ -676,7 +545,8 @@ void Voice::apply_routes(const size_t mod_count, const size_t route_count)
 					contribution);
 			}
 		}
-		else if (route.target_object < mod_count)
+		else if (is_modulator_target(route.target)
+				 && route.target_object < mod_count)
 		{
 			modulator_voices[route.target_object].add_modulation(route.target,
 																 contribution);
@@ -684,12 +554,16 @@ void Voice::apply_routes(const size_t mod_count, const size_t route_count)
 	}
 }
 
-void Voice::run(float** inout, size_t count, const float bpm)
+void Voice::run(float** inout,
+				size_t count,
+				const float bpm,
+				const LfoClock& lfo_clock)
 {
 	if (!active)
 	{
 		return;
 	}
+	age += count;
 
 	float* left = inout[0];
 	float* right = inout[1];
@@ -742,7 +616,12 @@ void Voice::run(float** inout, size_t count, const float bpm)
 			const Modulator& mod = modulators[mod_idx];
 			if (mod.is_enabled())
 			{
-				modulator_voices[mod_idx].process(mod, bpm);
+				modulator_voices[mod_idx].process(
+					mod,
+					bpm,
+					mod.get_mode() != LfoMode::NOTE
+						? lfo_clock.get_phase(mod_idx, smpl)
+						: 0.0);
 			}
 		}
 
@@ -755,6 +634,27 @@ void Voice::run(float** inout, size_t count, const float bpm)
 			modulator_voices[mod_idx].clear_modulation();
 		}
 		apply_routes(mod_count, route_count);
+
+		// portamento: move on towards the pitch of the note (the factor is
+		// the one of this sample, the glide takes its step after it)
+		if (glide_offset != 0.0f)
+		{
+			const float factor = std::exp2f(glide_offset / 12.0f);
+			for (OscillatorVoice& osc_voice : oscillator_voices)
+			{
+				osc_voice.set_pitch_factor(factor);
+			}
+			glide_offset = glide_offset > 0.0f
+							 ? std::max(0.0f, glide_offset - glide_step)
+							 : std::min(0.0f, glide_offset + glide_step);
+			if (glide_offset == 0.0f)
+			{
+				for (OscillatorVoice& osc_voice : oscillator_voices)
+				{
+					osc_voice.set_pitch_factor(1.0f);
+				}
+			}
+		}
 
 		// after note off: fade out over the last part of the tail
 		float fade = 1.0f;
@@ -828,6 +728,11 @@ float Voice::get_modulation_offset(const TargetType target,
 					 static_cast<size_t>(target) - osc_target_count,
 					 modulator)
 				 : 0.0f;
+	}
+	// effect parameters are modulated by the effect chain, not the voices
+	if (!is_modulator_target(target))
+	{
+		return 0.0f;
 	}
 	return target_object < modulator_voices.size()
 			 ? modulator_voices[target_object].get_modulation(target)

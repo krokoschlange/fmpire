@@ -1,7 +1,6 @@
 #ifndef OSCILLATOR_BAR_H_INCLUDED
 #define OSCILLATOR_BAR_H_INCLUDED
 
-#include "button.h"
 #include "grid_container.h"
 
 #include "defines.h"
@@ -12,25 +11,30 @@ namespace fmpire
 {
 class Border;
 class OscillatorSettings;
+class ScrollContainer;
 class StateManager;
 
-class OscillatorBar : public GridContainer, public Button::Callback
+// All oscillator panels side by side in a horizontally scrolling area that
+// shows three of them at a time.
+class OscillatorBar : public GridContainer
 {
 public:
 	OscillatorBar(Widget* parent, StateManager& state_mgr);
 	virtual ~OscillatorBar() noexcept;
 
-	virtual void on_press(Button* const button);
-	virtual void on_release(Button* const button);
+protected:
+	void onResize(const ResizeEvent& event) override;
 
 private:
-	std::array<Ref<Border>, 3> borders;
-	std::array<Ref<OscillatorSettings>, FMPIRE_OSC_COUNT> oscillator_settings;
-	Ref<Button> left;
-	Ref<Button> right;
-	int scroll_index;
+	// how many panels fit in the visible area
+	static constexpr size_t visible_oscillators = 3;
 
-	void scroll(const int index);
+	Ref<ScrollContainer> scroll;
+	Ref<GridContainer> content;
+	std::array<Ref<Border>, FMPIRE_OSC_COUNT> borders;
+	std::array<Ref<OscillatorSettings>, FMPIRE_OSC_COUNT> oscillator_settings;
+
+	void update_scroll_area();
 };
 
 

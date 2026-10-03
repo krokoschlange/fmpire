@@ -21,6 +21,23 @@ FMpireWidget::~FMpireWidget() noexcept
 {
 }
 
+void FMpireWidget::set_irrelevant(const bool value)
+{
+	if (irrelevant != value)
+	{
+		irrelevant = value;
+		repaint();
+	}
+}
+
+void FMpireWidget::draw_irrelevant_overlay(const GraphicsContext& context) const
+{
+	Color hatch_color = theme->foreground;
+	hatch_color.alpha = 0.5f;
+	hatch_color.setFor(context, true);
+	fill_hatch(context, 0, 0, getWidth(), getHeight(), 6, 1);
+}
+
 void FMpireWidget::set_clip_area(Rectangle<float> area,
 								 const float cr,
 								 const Corner cc)

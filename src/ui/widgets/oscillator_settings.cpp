@@ -4,6 +4,7 @@
 #include "defines.h"
 #include "image_button.h"
 #include "label.h"
+#include "noise_types.h"
 #include "state_manager.h"
 #include "utils.h"
 #include "wavetable.h"
@@ -50,7 +51,14 @@ OscillatorSettings::OscillatorSettings(Widget* parent,
 	label->set_text("OSC " + std::to_string(index + 1));
 	put(label, 0, 1, 1, 2);
 
+	noise_button = new Button(this);
+	noise_button->set_toggle(true);
+	noise_button->set_text("Noise");
+	noise_button->set_callback(this);
+	put(noise_button, 0, 3);
+
 	wavetable_view = new WavetableView(this, index, *wavetable, state_manager);
+	wavetable_view->set_noise_callback(this);
 	put(wavetable_view, 1, 0, 1, 4);
 
 	volume = new Knob(this);
@@ -202,6 +210,38 @@ void OscillatorSettings::set_state(std::string_view& state)
 	unison_spread->set_value(value);
 	decode_base64(state, reinterpret_cast<uint8_t*>(&value), sizeof(value));
 	unison_phase_random->set_value(value);
+
+	// absent in states from before the noise mode
+	bool noise = false;
+	uint32_t noise_type = 0;
+	if (state.starts_with(NOISE_DATA_STRING))
+	{
+		state.remove_prefix(NOISE_DATA_STRING.size());
+		noise = state.starts_with("1");
+		state.remove_prefix(1);
+		decode_base64(state,
+					  reinterpret_cast<uint8_t*>(&noise_type),
+					  sizeof(noise_type));
+	}
+	noise_button->set_pressed(noise);
+	wavetable_view->set_noise_type(
+		noise_type < noise_type_count ? static_cast<int>(noise_type) : 0);
+	set_noise_mode(noise);
+}
+
+void OscillatorSettings::set_noise_mode(const bool noise)
+{
+	wavetable_view->set_noise(noise);
+
+	// noise has no pitch, wavetable position or phase
+	wavetable_position->set_irrelevant(noise);
+	detune->set_irrelevant(noise);
+	octave_offset->set_irrelevant(noise);
+	semi_offset->set_irrelevant(noise);
+	phase_offset->set_irrelevant(noise);
+	phase_random->set_irrelevant(noise);
+	unison_detune->set_irrelevant(noise);
+	unison_phase_random->set_irrelevant(noise);
 }
 
 void OscillatorSettings::on_press(Button* const button)
@@ -210,6 +250,11 @@ void OscillatorSettings::on_press(Button* const button)
 	{
 		state_manager.set_state(create_key(KEY_OSC_ACTIVE), "1");
 	}
+	else if (button == noise_button)
+	{
+		set_noise_mode(true);
+		state_manager.set_state(create_key(KEY_OSC_NOISE), "1");
+	}
 }
 
 void OscillatorSettings::on_release(Button* const button)
@@ -217,6 +262,11 @@ void OscillatorSettings::on_release(Button* const button)
 	if (button == active)
 	{
 		state_manager.set_state(create_key(KEY_OSC_ACTIVE), "0");
+	}
+	else if (button == noise_button)
+	{
+		set_noise_mode(false);
+		state_manager.set_state(create_key(KEY_OSC_NOISE), "0");
 	}
 }
 
@@ -305,6 +355,17 @@ void OscillatorSettings::value_changed(Knob* const knob, const float value)
 		key += KEY_OSC_UNISON_PHASE_RANDOM;
 	}
 	state_manager.set_state(key, data);
+}
+
+void OscillatorSettings::on_selected(Selector* const selector,
+									 const int type_index,
+									 const std::string& option)
+{
+	const uint32_t type = static_cast<uint32_t>(type_index);
+	wavetable_view->set_noise_type(type_index);
+	state_manager.set_state(create_key(KEY_OSC_NOISE_TYPE),
+							encode_base64(reinterpret_cast<const uint8_t*>(&type),
+										  sizeof(type)));
 }
 
 std::string OscillatorSettings::create_key(const std::string& subkey)

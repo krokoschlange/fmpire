@@ -73,6 +73,14 @@ ModulatorSettingsPanel::ModulatorSettingsPanel(
 	sustain_editor->set_callback(this);
 	shape_grid->put(sustain_editor, 2, 0, 1, 2);
 
+	// LFOs have no sustain point, they get the mode in its place
+	mode_selector = new Selector(shape_grid);
+	mode_selector->add_option("NOTE");
+	mode_selector->add_option("GLOBAL");
+	mode_selector->add_option("SYNC");
+	mode_selector->set_callback(this);
+	shape_grid->put(mode_selector, 2, 0, 1, 2);
+
 	phase_knob = new Knob(shape_grid);
 	phase_knob->set_label("PHASE");
 	phase_knob->set_tooltip("Phase Offset");
@@ -193,6 +201,8 @@ void ModulatorSettingsPanel::refresh()
 	const bool is_envelope = settings.type == ModulatorType::ENVELOPE;
 	type_selector->select(is_envelope ? 0 : 1, false);
 	sustain_editor->setVisible(is_envelope);
+	mode_selector->setVisible(!is_envelope);
+	mode_selector->select(static_cast<int>(settings.lfo_mode), false);
 	phase_knob->setVisible(!is_envelope);
 
 	sustain_editor->set_limits(0, static_cast<int>(entry.curve.size()) - 1);
@@ -243,6 +253,13 @@ void ModulatorSettingsPanel::on_selected(Selector* const selector,
 	{
 		settings.type =
 			index == 1 ? ModulatorType::LFO : ModulatorType::ENVELOPE;
+		commit();
+	}
+	else if (selector == mode_selector)
+	{
+		settings.lfo_mode = index >= 0 && index < static_cast<int>(LfoMode::COUNT)
+							  ? static_cast<LfoMode>(index)
+							  : LfoMode::NOTE;
 		commit();
 	}
 	else if (selector == timing_selector)

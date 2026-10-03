@@ -54,7 +54,17 @@ public:
 
 	Type get_type() const { return type; }
 
+	// Envelopes always start with the note.
+	LfoMode get_mode() const
+	{
+		return type == Type::LFO ? mode : LfoMode::NOTE;
+	}
+
 	bool uses_beats() const { return use_beats; }
+
+	// One full pass through the curve in quarter notes at any tempo, for
+	// modulators that use beats.
+	float get_length_beats() const { return length_beats; }
 
 	float get_amount() const { return amount; }
 
@@ -74,6 +84,7 @@ private:
 	bool enabled;
 	uint32_t generation;
 	Type type;
+	LfoMode mode;
 	bool use_beats;
 	float length_seconds;
 	float length_beats;

@@ -37,7 +37,10 @@ std::string ModulatorSettings::encode() const
 {
 	std::string out;
 	append<uint8_t>(out, static_cast<uint8_t>(type));
-	append<uint8_t>(out, use_beats ? 1 : 0);
+	// flags: bit 0 = use_beats, bits 1-2 = lfo_mode (old data has 0 there)
+	append<uint8_t>(
+		out,
+		(use_beats ? 1 : 0) | (static_cast<uint8_t>(lfo_mode) << 1));
 	append<float>(out, length_seconds);
 	append<float>(out, length_beats);
 	append<float>(out, amount);
@@ -51,7 +54,12 @@ void ModulatorSettings::decode(std::string_view& data)
 	type = raw_type == static_cast<uint8_t>(ModulatorType::LFO)
 			 ? ModulatorType::LFO
 			 : ModulatorType::ENVELOPE;
-	use_beats = read<uint8_t>(data) != 0;
+	const uint8_t flags = read<uint8_t>(data);
+	use_beats = (flags & 1) != 0;
+	const uint8_t raw_mode = (flags >> 1) & 3;
+	lfo_mode = raw_mode < static_cast<uint8_t>(LfoMode::COUNT)
+				 ? static_cast<LfoMode>(raw_mode)
+				 : LfoMode::NOTE;
 	length_seconds = finite_clamped(read<float>(data), 0.001f, 3600.0f, 1.0f);
 	length_beats = finite_clamped(read<float>(data), 0.001f, 4096.0f, 1.0f);
 	amount = finite_clamped(read<float>(data), 0.0f, 1.0f, 1.0f);

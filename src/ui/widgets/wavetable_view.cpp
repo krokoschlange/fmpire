@@ -1,6 +1,7 @@
 #include "wavetable_view.h"
 
 #include "draw_operations.h"
+#include "noise_types.h"
 #include "state_manager.h"
 #include "wavetable.h"
 #include "wavetable_creator.h"
@@ -17,6 +18,7 @@ WavetableView::WavetableView(Widget* parent,
 	RelativeContainer(parent),
 	index(idx),
 	single(false),
+	noise(false),
 	wavetable_pos(0.0f),
 	wavetable(wt),
 	state_manager(state_mgr)
@@ -25,6 +27,14 @@ WavetableView::WavetableView(Widget* parent,
 	edit_button->set_text("Edit");
 	edit_button->set_callback(this);
 	put(edit_button, 0.80, 0.05, 0.15, 0.15);
+
+	noise_selector = new Selector(this);
+	for (const char* name : noise_type_names)
+	{
+		noise_selector->add_option(name);
+	}
+	noise_selector->setVisible(false);
+	put(noise_selector, 0.05, 0.05, 0.9, 0.15);
 
 	state_manager.get_modulation().add_listener(this);
 }
@@ -38,6 +48,26 @@ void WavetableView::set_wavetable_pos(float wt_pos)
 {
 	wavetable_pos = wt_pos;
 	repaint();
+}
+
+void WavetableView::set_noise(const bool noise_mode)
+{
+	noise = noise_mode;
+	edit_button->setVisible(!noise);
+	noise_selector->setVisible(noise);
+	repaint();
+}
+
+void WavetableView::set_noise_type(const int type)
+{
+	noise_type = static_cast<size_t>(std::clamp<int>(type, 0, noise_type_count - 1));
+	noise_selector->select(static_cast<int>(noise_type));
+	repaint();
+}
+
+void WavetableView::set_noise_callback(Selector::Callback* callback)
+{
+	noise_selector->set_callback(callback);
 }
 
 void WavetableView::on_modulation_changed()
@@ -107,7 +137,41 @@ void WavetableView::onDisplay()
 	float line_width = theme->line_very_thin;
 	const float position = current_pos();
 
-	if (single)
+	if (noise)
+	{
+		// no waveform: paint over the one that was drawn before (the window
+		// isn't cleared between frames), hatch what is left of the view and
+		// write the kind of noise in the thin line of the waveforms
+		Color(0, 0, 0).setFor(context);
+		fill_rounded_box(context, 0, 0, getWidth(), getHeight(), radius, line_width);
+
+		Color hatch_color = theme->foreground;
+		hatch_color.alpha = 0.25f;
+		hatch_color.setFor(context, true);
+		fill_hatch(context, 1, 1, getWidth() - 2, getHeight() - 2, 8, 1);
+
+		const char* name = noise_type_names[noise_type];
+		const float area_top = getHeight() * 0.2f;
+		const float area_height = getHeight() - area_top;
+		float font_size = area_height * 0.45f;
+		float text_width, text_height;
+		get_text_rect(context, name, theme->font.c_str(), font_size, text_width, text_height);
+		if (text_width > getWidth() * 0.85f)
+		{
+			font_size *= getWidth() * 0.85f / text_width;
+		}
+		theme->highlight.setFor(context);
+		draw_text(context,
+				  name,
+				  theme->font.c_str(),
+				  font_size,
+				  Anchor::CENTER,
+				  getWidth() * 0.5f,
+				  area_top + area_height * 0.5f,
+				  true,
+				  line_width);
+	}
+	else if (single)
 	{
 		theme->highlight.setFor(context);
 		draw_waveform(context,

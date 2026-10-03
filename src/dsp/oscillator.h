@@ -2,6 +2,7 @@
 #define OSCILLATOR_H_INCLUDED
 
 #include "mod_types.h"
+#include "noise_types.h"
 #include "wavetable.h"
 #include "wavetable_creator.h"
 
@@ -29,6 +30,11 @@ struct OscillatorParams
 	float unison_detune = 0.0f;         // dynamic, mod
 	float unison_spread = 0.0f;         // dynamic, mod
 	float unison_phase_random = 0.0f;   // on voice start
+
+	// noise mode: the oscillator plays noise instead of its wavetable (pitch,
+	// wavetable position and phase have no effect)
+	bool noise = false;                 // dynamic, no mod
+	NoiseType noise_type = NoiseType::WHITE; // dynamic, no mod
 
 	// how much each oscillator (the modulator) modulates this one (the
 	// carrier), 0..1: [AM/FM/PM/RM][modulator]; dynamic, mod

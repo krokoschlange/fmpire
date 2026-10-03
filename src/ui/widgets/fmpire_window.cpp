@@ -9,7 +9,8 @@ namespace fmpire
 FMpireWindow::FMpireWindow(TopLevelWidget* tlw) :
 	tooltip(nullptr),
 	top_level_widget(tlw),
-	focus(nullptr)
+	focus(nullptr),
+	mouse_grab(nullptr)
 {
 }
 

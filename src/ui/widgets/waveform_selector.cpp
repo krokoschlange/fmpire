@@ -94,14 +94,36 @@ void WaveformSelector::onDisplay()
 
 		for (size_t pos = 0; pos < h; pos++)
 		{
-			if (pos == dragging)
-			{
-				continue;
-			}
-
 			Corner corners = pos == 0
 							   ? Corner::TOP
 							   : (pos == h - 1 ? Corner::BOTTOM : Corner::NONE);
+
+			if (dragging >= 0 && pos == static_cast<size_t>(dragging))
+			{
+				// the row that is being dragged is blanked out: only what is
+				// painted over is gone, as the window isn't cleared between
+				// frames. Its delete button is hidden.
+				Color(0, 0, 0).setFor(context);
+				fill_rounded_box(context,
+								 0,
+								 pos * box_height,
+								 getWidth(),
+								 box_height,
+								 theme->corner_radius,
+								 theme->line_thin,
+								 corners);
+
+				theme->background.setFor(context);
+				draw_rounded_box(context,
+								 0,
+								 pos * box_height,
+								 getWidth(),
+								 box_height,
+								 theme->corner_radius,
+								 1,
+								 corners);
+				continue;
+			}
 			if (selected == pos)
 			{
 				theme->foreground.setFor(context);
@@ -255,6 +277,8 @@ bool WaveformSelector::onMouse(const MouseEvent& event)
 		}
 		drag_and_drop = nullptr;
 		dragging = -2;
+		update_delete_button_visibility();
+		repaint();
 	}
 	return is_handled;
 }
@@ -275,6 +299,8 @@ bool WaveformSelector::onMotion(const MotionEvent& event)
 			new WaveformDragAndDrop(getTopLevelWidget(), wavetable, selected);
 		drag_and_drop->setSize(getWidth(), WAVEFORM_BOX_HEIGHT);
 		drag_and_drop->update_position(event.absolutePos);
+		update_delete_button_visibility();
+		repaint();
 	}
 	else if (dragging >= 0)
 	{
@@ -325,6 +351,22 @@ void WaveformSelector::update_delete_buttons()
 		}
 	}
 	update_delete_button_positions();
+}
+
+void WaveformSelector::update_delete_button_visibility()
+{
+	// no delete button on the row that is being dragged
+	for (size_t i = 0; i < delete_buttons.size(); i++)
+	{
+		if (dragging >= 0 && i == static_cast<size_t>(dragging))
+		{
+			delete_buttons[i]->hide();
+		}
+		else
+		{
+			delete_buttons[i]->show();
+		}
+	}
 }
 
 void WaveformSelector::update_delete_button_positions()

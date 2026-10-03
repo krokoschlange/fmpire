@@ -4,6 +4,7 @@
 
 #include "defines.h"
 #include "fmpire_ui.h"
+#include "utils.h"
 #include "oscillator_settings.h"
 #include "wavetable_editor.h"
 
@@ -12,7 +13,8 @@ namespace fmpire
 
 StateManager::StateManager(FMpireUI* const plugin_ui) :
 	ui(plugin_ui),
-	modulation(*this)
+	modulation(*this),
+	fx(*this)
 {
 	std::fill(oscillator_settings.begin(), oscillator_settings.end(), nullptr);
 	macro_values.fill(0.0f);
@@ -42,6 +44,19 @@ void StateManager::state_changed(const std::string& key,
 		}
 
 		modulation.parse_state(state);
+		// the effect sections come last, after what the modulation model reads
+		fx.parse_state(state);
+
+		global_settings = GlobalSettings();
+		if (state.starts_with(GLOBAL_DATA_STRING))
+		{
+			state.remove_prefix(GLOBAL_DATA_STRING.size());
+			global_settings.decode(state);
+		}
+		for (size_t param = 0; param < global_param_count; param++)
+		{
+			notify_global_param(static_cast<GlobalParam>(param));
+		}
 	}
 }
 
@@ -150,6 +165,45 @@ void StateManager::end_macro_edit(const size_t index)
 	{
 		ui->editParameter(index, false);
 	}
+}
+
+void StateManager::add_global_listener(GlobalListener* const listener)
+{
+	global_listeners.push_back(listener);
+}
+
+void StateManager::remove_global_listener(GlobalListener* const listener)
+{
+	global_listeners.erase(
+		std::remove(global_listeners.begin(), global_listeners.end(), listener),
+		global_listeners.end());
+}
+
+float StateManager::get_global_param(const GlobalParam param) const
+{
+	return global_settings.get(param);
+}
+
+void StateManager::notify_global_param(const GlobalParam param)
+{
+	const float value = global_settings.get(param);
+	const std::vector<GlobalListener*> listeners = global_listeners;
+	for (GlobalListener* const listener : listeners)
+	{
+		listener->on_global_param_changed(param, value);
+	}
+}
+
+void StateManager::set_global_param(const GlobalParam param, const float value)
+{
+	global_settings.set(param, value);
+
+	const float actual = global_settings.get(param);
+	set_state(std::string(KEY_GLOBAL_PREFIX)
+				  + std::to_string(static_cast<size_t>(param)),
+			  encode_base64(reinterpret_cast<const uint8_t*>(&actual),
+							sizeof(actual)));
+	notify_global_param(param);
 }
 
 void StateManager::open_file_browser(FileBrowserCallback callback)

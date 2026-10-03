@@ -2,6 +2,8 @@
 #define STATE_MANAGER_H_INCLUDED
 
 #include "defines.h"
+#include "fx_model.h"
+#include "global_params.h"
 #include "modulation_model.h"
 
 #include <array>
@@ -39,6 +41,8 @@ public:
 
 	ModulationModel& get_modulation() { return modulation; }
 
+	FxModel& get_fx() { return fx; }
+
 	struct MacroListener
 	{
 		virtual void on_macro_changed(const size_t index,
@@ -56,6 +60,22 @@ public:
 	void begin_macro_edit(const size_t index);
 	void end_macro_edit(const size_t index);
 
+	// The global settings (master volume, portamento, see global_params.h), as
+	// actual values. They are plugin state like everything else.
+	struct GlobalListener
+	{
+		virtual void on_global_param_changed(const GlobalParam param,
+											 const float value) = 0;
+	};
+
+	void add_global_listener(GlobalListener* const listener);
+	void remove_global_listener(GlobalListener* const listener);
+
+	float get_global_param(const GlobalParam param) const;
+
+	// sends the value to the DSP ("global/<index>")
+	void set_global_param(const GlobalParam param, const float value);
+
 	using FileBrowserCallback = std::function<void(const char* filename)>;
 	void open_file_browser(FileBrowserCallback callback);
 
@@ -72,9 +92,13 @@ private:
 	std::array<OscillatorSettings*, FMPIRE_OSC_COUNT> oscillator_settings;
 
 	ModulationModel modulation;
+	FxModel fx;
 
 	std::array<float, FMPIRE_MACRO_COUNT> macro_values;
 	std::vector<MacroListener*> macro_listeners;
+	GlobalSettings global_settings;
+	void notify_global_param(const GlobalParam param);
+	std::vector<GlobalListener*> global_listeners;
 
 	FileBrowserCallback file_browser_callback;
 };

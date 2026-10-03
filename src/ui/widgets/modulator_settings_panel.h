@@ -59,6 +59,7 @@ private:
 	Ref<GridContainer> shape_grid;
 	Ref<Selector> type_selector;
 	Ref<IntEditor> sustain_editor;
+	Ref<Selector> mode_selector;
 	Ref<Knob> phase_knob;
 	Ref<Knob> amount_knob;
 

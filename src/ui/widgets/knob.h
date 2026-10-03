@@ -7,6 +7,9 @@
 
 #include "theme.h"
 
+#include <functional>
+#include <string>
+
 namespace fmpire
 {
 
@@ -24,6 +27,9 @@ public:
 	virtual void on_route_meter_changed(const size_t slot) override;
 
 	void set_value(float new_value, bool emit_callback = false);
+
+	float get_value() const { return value; }
+
 	void set_default_value(const float val);
 
 	void set_label(const std::string& text);
@@ -42,6 +48,11 @@ public:
 
 	void set_callback(Callback* cb);
 
+	// Replaces the default tooltip value (the linear value scaled by the
+	// offset/multiplier given to set_tooltip) with a custom text for the
+	// normalized 0..1 value, e.g. "1.2 kHz" for a logarithmic knob.
+	void set_value_formatter(std::function<std::string(float)> formatter);
+
 protected:
 	bool onMouse(const MouseEvent& event) override;
 	bool onMotion(const MotionEvent& event) override;
@@ -52,6 +63,7 @@ private:
 	float value;
 	float default_value;
 	float stored_value;
+	std::function<std::string(float)> value_formatter;
 
 	std::string label;
 	std::string tooltip;

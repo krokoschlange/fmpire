@@ -59,6 +59,10 @@ Knob::Knob(Widget* parentWidget) :
 
 Knob::~Knob() noexcept
 {
+	if (window->get_mouse_grab() == this)
+	{
+		window->set_mouse_grab(nullptr);
+	}
 	if (mod_model)
 	{
 		mod_model->remove_listener(this);
@@ -130,6 +134,7 @@ bool Knob::on_mod_mouse(const MouseEvent& event)
 		const RouteSettings* route = mod_model->get_route(slot);
 		mod_amount = route ? route->amount : 0.0f;
 		mod_dragging = true;
+		window->set_mouse_grab(this);
 		last_mouse_pos = event.pos;
 		show_tooltip(create_mod_tooltip_string(),
 					 event.absolutePos.getX(),
@@ -232,8 +237,17 @@ void Knob::set_callback(Callback* cb)
 	callback = cb;
 }
 
+void Knob::set_value_formatter(std::function<std::string(float)> formatter)
+{
+	value_formatter = std::move(formatter);
+}
+
 bool Knob::onMouse(const MouseEvent& event)
 {
+	if (irrelevant)
+	{
+		return false;
+	}
 	if (is_mod_mode() || mod_dragging)
 	{
 		return on_mod_mouse(event);
@@ -263,6 +277,7 @@ bool Knob::onMouse(const MouseEvent& event)
 		}
 
 		dragging = true;
+		window->set_mouse_grab(this);
 		last_mouse_pos = event.pos;
 
 		show_tooltip(create_tooltip_string(),
@@ -292,6 +307,10 @@ bool Knob::onMouse(const MouseEvent& event)
 
 bool Knob::onMotion(const MotionEvent& event)
 {
+	if (irrelevant)
+	{
+		return false;
+	}
 	if (is_mod_mode() || mod_dragging)
 	{
 		return on_mod_motion(event);
@@ -423,10 +442,19 @@ void Knob::onDisplay()
 					  0,
 					  getWidth(),
 					  getHeight());
+
+	if (irrelevant)
+	{
+		draw_irrelevant_overlay(context);
+	}
 }
 
 std::string Knob::create_tooltip_string()
 {
+	if (value_formatter)
+	{
+		return tooltip + ": " + value_formatter(value);
+	}
 	return tooltip + ": "
 		 + std::to_string(value * tooltip_value_mult + tooltip_value_offset)
 		 + " " + tooltip_unit;

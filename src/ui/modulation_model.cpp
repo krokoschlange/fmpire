@@ -442,6 +442,29 @@ void ModulationModel::remove_routes_of_modulator(const size_t id)
 	}
 }
 
+void ModulationModel::remove_routes_of_fx_slot(const size_t id)
+{
+	bool removed = false;
+	for (std::optional<RouteSettings>& route : routes)
+	{
+		if (route && is_fx_target(route->target)
+			&& fx_object_slot(route->target_object) == id)
+		{
+			route.reset();
+			removed = true;
+		}
+	}
+	while (!routes.empty() && !routes.back().has_value())
+	{
+		routes.pop_back();
+	}
+
+	if (removed)
+	{
+		notify();
+	}
+}
+
 void ModulationModel::parse_state(std::string_view& state)
 {
 	modulators.clear();

@@ -68,6 +68,7 @@ private:
 	std::vector<Ref<Button>> delete_buttons;
 
 	void update_delete_buttons();
+	void update_delete_button_visibility();
 	void update_delete_button_positions();
 };
 

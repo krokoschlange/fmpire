@@ -11,6 +11,7 @@ Modulator::Modulator() :
 	enabled(false),
 	generation(0),
 	type(Type::ENVELOPE),
+	mode(LfoMode::NOTE),
 	use_beats(false),
 	length_seconds(1.0f),
 	length_beats(1.0f),
@@ -25,6 +26,7 @@ Modulator::Modulator(const ModulatorSettings& settings, const Curve& curve) :
 	enabled(false),
 	generation(0),
 	type(settings.type),
+	mode(settings.lfo_mode),
 	use_beats(settings.use_beats),
 	length_seconds(std::max(settings.length_seconds, 0.001f)),
 	length_beats(std::max(settings.length_beats, 0.001f)),
@@ -39,6 +41,7 @@ ModulatorSettings Modulator::get_settings() const
 {
 	ModulatorSettings settings;
 	settings.type = type;
+	settings.lfo_mode = mode;
 	settings.use_beats = use_beats;
 	settings.length_seconds = length_seconds;
 	settings.length_beats = length_beats;
