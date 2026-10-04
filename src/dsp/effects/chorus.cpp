@@ -1,6 +1,7 @@
 #include "chorus.h"
 
 #include "dsp_utils.h"
+#include "utils.h"
 
 #include <algorithm>
 #include <array>
@@ -86,7 +87,7 @@ public:
 			delay += (target_delay - delay) * slew;
 
 			phase += increment;
-			phase -= std::floor(phase);
+			phase = wrap_unit(phase);
 
 			float sum_left = 0.0f;
 			float sum_right = 0.0f;
@@ -119,8 +120,7 @@ private:
 
 	float modulated_delay(const float lfo_phase, const float depth) const
 	{
-		const float swing =
-			std::sin(2.0f * std::numbers::pi_v<float> * lfo_phase);
+		const float swing = sin_turns(lfo_phase);
 		return std::max(delay * (1.0f + depth * swing), 1.0f);
 	}
 };

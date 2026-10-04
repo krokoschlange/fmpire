@@ -22,10 +22,10 @@ WaveformBulkEditor::WaveformBulkEditor(Widget* parent,
 	wav_amount_is_count(false),
 	selected_morph_type(0)
 {
-	add_row(1, 2, 3, 0, 0);
-	add_row(2, 0, 0, 0, 0);
-	add_row(1, 0, 2, 0, 0);
-	add_column(1, 2, 2, 0, 0);
+	add_row(1, 2, 3);
+	add_row(2, 0, 0);
+	add_row(1, 0, 2);
+	add_column(1, 2, 2);
 
 	op_selector = new Selector(this);
 	op_selector->add_option("Math");
@@ -36,12 +36,12 @@ WaveformBulkEditor::WaveformBulkEditor(Widget* parent,
 
 	// Math group
 	math_group = new GridContainer(this);
-	math_group->add_row(1, 0, 0, 0, 0);
-	math_group->add_row(1, 0, 0, 0, 0);
-	math_group->add_row(1, 0, 0, 0, 0);
-	math_group->add_row(1, 0, 0, 0, 0);
-	math_group->add_column(1, 0, 0, 0, 0);
-	math_group->add_column(2, 0, 0, 0, 0);
+	math_group->add_row(1, 0, 0);
+	math_group->add_row(1, 0, 0);
+	math_group->add_row(1, 0, 0);
+	math_group->add_row(1, 0, 0);
+	math_group->add_column(1, 0, 0);
+	math_group->add_column(2, 0, 0);
 	put(math_group, 1, 0);
 
 	math_function_label = new Label(math_group);
@@ -68,12 +68,12 @@ WaveformBulkEditor::WaveformBulkEditor(Widget* parent,
 
 	// WAV group
 	wav_group = new GridContainer(this);
-	wav_group->add_row(1, 0, 0, 0, 0);
-	wav_group->add_row(1, 0, 0, 0, 0);
-	wav_group->add_row(1, 0, 0, 0, 0);
-	wav_group->add_row(1, 0, 0, 0, 0);
-	wav_group->add_column(3, 0, 0, 0, 0);
-	wav_group->add_column(1, 0, 0, 0, 0);
+	wav_group->add_row(1, 0, 0);
+	wav_group->add_row(1, 0, 0);
+	wav_group->add_row(1, 0, 0);
+	wav_group->add_row(1, 0, 0);
+	wav_group->add_column(3, 0, 0);
+	wav_group->add_column(1, 0, 0);
 	put(wav_group, 1, 0);
 
 	wav_file_editor = new TextEntry(wav_group);
@@ -110,11 +110,11 @@ WaveformBulkEditor::WaveformBulkEditor(Widget* parent,
 
 	// Morph group
 	morph_group = new GridContainer(this);
-	morph_group->add_row(1, 0, 0, 0, 0);
-	morph_group->add_row(1, 0, 0, 0, 0);
-	morph_group->add_row(1, 0, 0, 0, 0);
-	morph_group->add_column(1, 0, 0, 0, 0);
-	morph_group->add_row(1, 0, 0, 0, 0);
+	morph_group->add_row(1, 0, 0);
+	morph_group->add_row(1, 0, 0);
+	morph_group->add_row(1, 0, 0);
+	morph_group->add_column(1, 0, 0);
+	morph_group->add_row(1, 0, 0);
 	put(morph_group, 1, 0);
 
 	morph_start_editor = new IntEditor(morph_group);

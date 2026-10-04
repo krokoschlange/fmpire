@@ -87,7 +87,7 @@ public:
 				if (drive_amount > 0.0f)
 				{
 					const float saturated =
-						std::tanh(value * drive_gain) / std::sqrt(drive_gain);
+						tanh_fast(value * drive_gain) / std::sqrt(drive_gain);
 					value += (saturated - value) * drive_amount;
 				}
 

@@ -80,25 +80,25 @@ void WaveformEditor::onDisplay()
 					 0,
 					 getWidth(),
 					 getHeight(),
-					 theme->corner_radius,
+					 corner_radius(),
 					 0);
 
 	theme->background.setFor(context);
 	Line<float> line(0, getHeight() / 2, getWidth(), getHeight() / 2);
-	line.draw(context, theme->line_very_thin);
+	line.draw(context, line_very_thin());
 
 	for (uint32_t x = 0; x <= grid_x; x++)
 	{
 		float line_pos = (float) getWidth() / grid_x * x;
 		line = Line<float>(line_pos, 0, line_pos, getHeight());
-		line.draw(context, theme->line_very_thin);
+		line.draw(context, line_very_thin());
 	}
 
 	for (uint32_t y = 0; y <= grid_y; y++)
 	{
 		float line_pos = (float) getHeight() / grid_y * y;
 		line = Line<float>(0, line_pos, getWidth(), line_pos);
-		line.draw(context, theme->line_very_thin);
+		line.draw(context, line_very_thin());
 	}
 
 	const bool read_only = is_read_only();
@@ -107,7 +107,7 @@ void WaveformEditor::onDisplay()
 		Color hatch_color = theme->foreground;
 		hatch_color.alpha = 0.5f;
 		hatch_color.setFor(context, true);
-		fill_hatch(context, 0, 0, getWidth(), getHeight(), 10, 1.5f);
+		fill_hatch(context, 0, 0, getWidth(), getHeight(), px(10), px(1.5f));
 	}
 
 	std::vector<float> samples;
@@ -196,10 +196,10 @@ void WaveformEditor::onDisplay()
 
 		theme->highlight.setFor(context);
 		Line<float> line(start, 0, start, getHeight());
-		line.draw(context, theme->line_very_thin);
+		line.draw(context, line_very_thin());
 
 		line = Line<float>(end, 0, end, getHeight());
-		line.draw(context, theme->line_very_thin);
+		line.draw(context, line_very_thin());
 	}
 
 	theme->highlight.setFor(context);
@@ -212,7 +212,7 @@ void WaveformEditor::onDisplay()
 		float y0 = getHeight() / 2 - samples[sample - 1] * getHeight() / 2;
 		float y1 = getHeight() / 2 - samples[sample] * getHeight() / 2;
 		line = Line<float>(x0, y0, x1, y1);
-		line.draw(context, theme->line_thin);
+		line.draw(context, line_thin());
 	}
 
 	if (read_only)
@@ -226,7 +226,7 @@ void WaveformEditor::onDisplay()
 						 0,
 						 getWidth(),
 						 bar_height,
-						 theme->corner_radius,
+						 corner_radius(),
 						 0,
 						 Corner::TOP);
 
@@ -235,7 +235,7 @@ void WaveformEditor::onDisplay()
 			+ interpolation_type_name(waveform->get_interpolation())
 			+ "): follows its neighbouring waveforms, not editable";
 		const float text_width =
-			std::max(0.0f, getWidth() - button_width() - 16);
+			std::max(0.0f, getWidth() - button_width() - px(16));
 		const float text_size =
 			scaled_font_size(font_role::HEADING, window->get_ui_scale());
 
@@ -245,11 +245,11 @@ void WaveformEditor::onDisplay()
 						  theme->font.c_str(),
 						  text_size,
 						  Anchor::LEFT_CENTER,
-						  8,
+						  px(8),
 						  bar_height * 0.5f,
 						  0,
 						  0,
-						  text_width + 8,
+						  text_width + px(8),
 						  bar_height);
 	}
 
@@ -259,8 +259,8 @@ void WaveformEditor::onDisplay()
 					 0,
 					 getWidth(),
 					 getHeight(),
-					 theme->corner_radius,
-					 theme->line_very_thin);
+					 corner_radius(),
+					 line_very_thin());
 }
 
 bool WaveformEditor::onMouse(const MouseEvent& event)
@@ -390,12 +390,12 @@ void WaveformEditor::onResize(const ResizeEvent& event)
 
 float WaveformEditor::banner_height() const
 {
-	return std::max(28.0f, getHeight() * 0.09f);
+	return px(28);
 }
 
 float WaveformEditor::button_width() const
 {
-	return std::min(140.0f, getWidth() * 0.4f);
+	return px(140);
 }
 
 void WaveformEditor::update_make_editable_button()
@@ -410,10 +410,10 @@ void WaveformEditor::update_make_editable_button()
 		return;
 	}
 
-	make_editable_button->setAbsolutePos(getAbsoluteX() + getWidth() - 4
+	make_editable_button->setAbsolutePos(getAbsoluteX() + getWidth() - px(4)
 											 - button_width(),
-										 getAbsoluteY() + 4);
-	make_editable_button->setSize(button_width(), banner_height() - 8);
+										 getAbsoluteY() + px(4));
+	make_editable_button->setSize(button_width(), banner_height() - px(8));
 }
 
 void WaveformEditor::make_editable()
@@ -445,16 +445,17 @@ void WaveformEditor::update_delete_button()
 		delete_button->set_callback(this);
 	}
 
-	float button_size = std::max(getHeight() * 0.05f, 10.0f);
+	float button_size = px(11);
 
 	float selection_end =
 		(float) selection->get_end() / waveform->get_width() * getWidth();
 
-	float button_pos = std::min(std::max(5.0f, selection_end - 5 - button_size),
-								getWidth() - 5 - button_size);
+	float button_pos =
+		std::min(std::max(px(5), selection_end - px(5) - button_size),
+				 getWidth() - px(5) - button_size);
 
 	delete_button->setAbsolutePos(getAbsoluteX() + button_pos,
-								  getAbsoluteY() + 5);
+								  getAbsoluteY() + px(5));
 	delete_button->setSize(button_size, button_size);
 }
 

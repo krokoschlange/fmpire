@@ -28,9 +28,19 @@ public:
 
 	FMpireWidget* get_mouse_grab() const { return mouse_grab; }
 
+	// The window size the layout is designed for: every distance in the UI is
+	// written in pixels at this size ("design pixels") and multiplied by the
+	// one scale factor below, so that it stays uniform when the window is
+	// resized to another aspect ratio.
+	static constexpr float design_width = 1024.0f;
+	static constexpr float design_height = 768.0f;
+
 	void set_ui_scale(float scale) { ui_scale = scale; }
 
 	float get_ui_scale() const { return ui_scale; }
+
+	// A distance in design pixels in actual pixels.
+	float px(float design_px) const { return design_px * ui_scale; }
 
 protected:
 	void reinit_tooltip();

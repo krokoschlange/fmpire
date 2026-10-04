@@ -14,7 +14,7 @@ namespace fmpire
 
 namespace
 {
-constexpr float reference_size = 280.0f;
+// design pixels, see FMpireWidget::px
 constexpr float base_padding = 14.0f;
 constexpr float base_point_radius = 9.0f;
 constexpr float base_handle_radius = 9.0f;
@@ -82,26 +82,19 @@ void CurveEditor::on_playhead_changed(const size_t id)
 	}
 }
 
-float CurveEditor::ui_scale() const
-{
-	return std::clamp(std::min(getWidth(), getHeight()) / reference_size,
-					  0.5f,
-					  4.0f);
-}
-
 float CurveEditor::padding() const
 {
-	return base_padding * ui_scale();
+	return px(base_padding);
 }
 
 float CurveEditor::point_radius() const
 {
-	return base_point_radius * ui_scale();
+	return px(base_point_radius);
 }
 
 float CurveEditor::handle_radius() const
 {
-	return base_handle_radius * ui_scale();
+	return px(base_handle_radius);
 }
 
 Point<float> CurveEditor::to_pixels(const float x, const float y) const
@@ -184,7 +177,7 @@ void CurveEditor::onDisplay()
 					 0,
 					 getWidth(),
 					 getHeight(),
-					 theme->corner_radius,
+					 corner_radius(),
 					 0);
 
 	theme->background.setFor(context);
@@ -196,7 +189,7 @@ void CurveEditor::onDisplay()
 		}
 		const float px = to_pixels((float) x / grid_x, 0).getX();
 		Line<float> line(px, padding(), px, getHeight() - padding());
-		line.draw(context, theme->line_very_thin);
+		line.draw(context, line_very_thin());
 	}
 	for (uint32_t y = 0; y <= grid_y; y++)
 	{
@@ -206,7 +199,7 @@ void CurveEditor::onDisplay()
 		}
 		const float py = to_pixels(0, (float) y / grid_y).getY();
 		Line<float> line(padding(), py, getWidth() - padding(), py);
-		line.draw(context, theme->line_very_thin);
+		line.draw(context, line_very_thin());
 	}
 
 	if (!model.has_modulator(modulator_id))
@@ -234,7 +227,7 @@ void CurveEditor::onDisplay()
 			const float px = to_pixels(sustain_x, 0).getX();
 			theme->foreground.setFor(context);
 			Line<float> line(px, padding(), px, getHeight() - padding());
-			line.draw(context, theme->line_very_thin);
+			line.draw(context, line_very_thin());
 		}
 
 		const size_t sample_count =
@@ -247,7 +240,7 @@ void CurveEditor::onDisplay()
 			line[i] = to_pixels(pos, curve.sample(pos));
 		}
 		theme->highlight.setFor(context);
-		draw_line_string(context, line, theme->line_thin);
+		draw_line_string(context, line, line_thin());
 
 		// where the newest voice currently is
 		const float playhead = model.get_playhead(modulator_id);
@@ -256,7 +249,7 @@ void CurveEditor::onDisplay()
 			const float px = to_pixels(std::min(playhead, 1.0f), 0).getX();
 			theme->secondary.setFor(context);
 			Line<float> playhead_line(px, padding(), px, getHeight() - padding());
-			playhead_line.draw(context, theme->line_thin);
+			playhead_line.draw(context, line_thin());
 		}
 
 		for (size_t index = 0; index + 1 < curve.size(); index++)
@@ -273,7 +266,7 @@ void CurveEditor::onDisplay()
 			disc.draw(context);
 			theme->highlight.setFor(context);
 			Arc<float> ring(pos, radius, 0, 360, 64);
-			ring.draw(context, theme->line_thin);
+			ring.draw(context, line_thin());
 		}
 
 		theme->highlight.setFor(context);
@@ -297,8 +290,8 @@ void CurveEditor::onDisplay()
 					 0,
 					 getWidth(),
 					 getHeight(),
-					 theme->corner_radius,
-					 theme->line_very_thin);
+					 corner_radius(),
+					 line_very_thin());
 }
 
 bool CurveEditor::onMouse(const MouseEvent& event)

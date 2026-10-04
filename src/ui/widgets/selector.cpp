@@ -64,7 +64,7 @@ void Selector::onDisplay()
 
 	const GraphicsContext& context = getGraphicsContext();
 
-	float line_width = theme->line_thin;
+	float line_width = line_thin();
 	float box_width = (float) getWidth() / options.size();
 
 	if (hover >= 0 && options.size() > 0)
@@ -88,7 +88,7 @@ void Selector::onDisplay()
 						 0,
 						 x1 - x0,
 						 getHeight(),
-						 theme->corner_radius,
+						 corner_radius(),
 						 line_width,
 						 corners);
 	}
@@ -116,7 +116,7 @@ void Selector::onDisplay()
 						 0,
 						 x1 - x0,
 						 getHeight(),
-						 theme->corner_radius,
+						 corner_radius(),
 						 line_width,
 						 corners);
 	}
@@ -151,7 +151,7 @@ void Selector::onDisplay()
 					 0,
 					 getWidth(),
 					 getHeight(),
-					 theme->corner_radius,
+					 corner_radius(),
 					 line_width);
 
 	if (hover >= 0 && options.size() > 0)
@@ -175,7 +175,7 @@ void Selector::onDisplay()
 						 0,
 						 x1 - x0,
 						 getHeight(),
-						 theme->corner_radius,
+						 corner_radius(),
 						 line_width,
 						 corners);
 	}
@@ -201,7 +201,7 @@ void Selector::onDisplay()
 						 0,
 						 x1 - x0,
 						 getHeight(),
-						 theme->corner_radius,
+						 corner_radius(),
 						 line_width,
 						 corners);
 	}

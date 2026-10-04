@@ -11,9 +11,9 @@ SourceListPage::SourceListPage(Widget* parent,
 	GridContainer(parent),
 	model(state_mgr.get_modulation())
 {
-	add_row(1, 0, 0, 100, 0);
-	add_column(1, 0, 0, 170, 0);
-	add_column(5, 0, 0, 200, 0);
+	add_row(1, 0, 0);
+	add_column(1, 0, 0);
+	add_column(5, 0, 0);
 
 	list_scroll = new ScrollContainer(this);
 	list_scroll->set_scroll_mode(ScrollContainer::VERTICAL);
@@ -33,6 +33,12 @@ SourceListPage::SourceListPage(Widget* parent,
 SourceListPage::~SourceListPage() noexcept
 {
 	model.remove_listener(this);
+}
+
+void SourceListPage::onResize(const ResizeEvent& event)
+{
+	GridContainer::onResize(event);
+	list_scroll->set_scroll_area(0, source_list->get_content_height());
 }
 
 void SourceListPage::set_body(FMpireWidget* const new_body)

@@ -27,8 +27,6 @@ class ModSourceList :
 	public Knob::Callback
 {
 public:
-	static constexpr float row_height = 34.0f;
-
 	ModSourceList(Widget* parent, StateManager& state_mgr);
 	virtual ~ModSourceList() noexcept;
 
@@ -50,6 +48,9 @@ protected:
 	void onResize(const ResizeEvent& event) override;
 
 private:
+	// the height of a modulator row
+	float row_height() const { return px(34); }
+
 	// a built-in source in the grid at the top
 	struct Tile
 	{

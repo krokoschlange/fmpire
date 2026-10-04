@@ -41,9 +41,17 @@ std::string format_global_param(const GlobalParam param, const float value)
 } // namespace
 
 GlobalPanel::GlobalPanel(Widget* parent, StateManager& state_mgr) :
-	RelativeContainer(parent),
+	GridContainer(parent),
 	state_manager(state_mgr)
 {
+	// a button above the middle of the left knob, two knobs side by side
+	add_column(0.34f, 0, 0);
+	add_column(0.32f, 0, 0);
+	add_column(0.34f, 0, 0);
+	add_row(0.3f, 0, 0);
+	add_row(0.28f, 0, 0);
+	add_row(0.42f, 0, 0);
+
 	portamento_button = new Button(this);
 	portamento_button->set_toggle(true);
 	portamento_button->set_text("PORTA");
@@ -51,21 +59,21 @@ GlobalPanel::GlobalPanel(Widget* parent, StateManager& state_mgr) :
 		state_manager.get_global_param(GlobalParam::PORTAMENTO_ENABLED)
 		>= 0.5f);
 	portamento_button->set_callback(this);
-	put(portamento_button, 0, 0.3, 0.34, 0.28);
+	put(portamento_button, 1, 0);
 
 	portamento_time_knob = new Knob(this);
 	setup_knob(portamento_time_knob,
 			   GlobalParam::PORTAMENTO_TIME,
 			   "Glide",
 			   "Portamento time");
-	put(portamento_time_knob, 0.34, 0, 0.32, 1);
+	put(portamento_time_knob, 0, 1, 3, 1);
 
 	volume_knob = new Knob(this);
 	setup_knob(volume_knob,
 			   GlobalParam::MASTER_VOLUME,
 			   "Volume",
 			   "Master volume");
-	put(volume_knob, 0.66, 0, 0.34, 1);
+	put(volume_knob, 0, 2, 3, 1);
 
 	state_manager.add_global_listener(this);
 }

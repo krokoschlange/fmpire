@@ -4,8 +4,15 @@ namespace fmpire
 {
 
 KeyboardBar::KeyboardBar(Widget* parent) :
-	RelativeContainer(parent)
+	GridContainer(parent)
 {
+	// the octave editor on the left, then the keys over the whole height
+	add_fixed_column(102, 5, 5);
+	add_column(1, 0, 0);
+	add_fixed_row(13, 0, 0);
+	add_fixed_row(61, 0, 0);
+	add_row(1, 0, 0);
+
 	octave_editor = new IntEditor(this);
 	octave_editor->set_limits(PianoKeyboard::MIN_OCTAVE,
 							  PianoKeyboard::MAX_OCTAVE);
@@ -14,11 +21,11 @@ KeyboardBar::KeyboardBar(Widget* parent) :
 	octave_editor->set_label("Octave");
 	octave_editor->set_tooltip("Octave of the leftmost key");
 	octave_editor->set_callback(this);
-	put(octave_editor, 0.005, 0.15, 0.09, 0.7);
+	put(octave_editor, 1, 0);
 
 	keyboard = new PianoKeyboard(this);
 	keyboard->set_octave(PianoKeyboard::DEFAULT_OCTAVE);
-	put(keyboard, 0.1, 0, 0.9, 1);
+	put(keyboard, 0, 1, 3, 1);
 }
 
 KeyboardBar::~KeyboardBar() noexcept

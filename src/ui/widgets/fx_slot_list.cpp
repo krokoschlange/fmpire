@@ -69,8 +69,8 @@ void FxSlotList::rebuild()
 void FxSlotList::layout()
 {
 	const float scale = window->get_ui_scale();
-	const int margin = static_cast<int>(panel_margin * scale);
-	const int gap = static_cast<int>(panel_gap * scale);
+	const int margin = ipx(panel_margin);
+	const int gap = ipx(panel_gap);
 
 	int y = margin;
 	for (size_t index = 0; index < shown; index++)
@@ -194,14 +194,15 @@ void FxSlotList::onDisplay()
 			// the line moves, and the window isn't cleared between frames, so
 			// start from a clean background (a bit in from the border of the
 			// scroll area)
-			const float inset = 2.0f * window->get_ui_scale();
+			const float inset = px(2);
 			Color(0, 0, 0).setFor(context);
 			fill_rounded_box(context,
 							 inset,
 							 inset,
 							 getWidth() - 2.0f * inset,
 							 getHeight() - 2.0f * inset,
-							 0);
+							 0,
+							 line_very_thin());
 		}
 
 		// the line where the dragged panel would be put: in front of the
@@ -238,7 +239,7 @@ void FxSlotList::onDisplay()
 						line_y,
 						getWidth() - panel_margin * window->get_ui_scale(),
 						line_y)
-				.draw(context, theme->line_thick);
+				.draw(context, line_thick());
 		}
 		return;
 	}

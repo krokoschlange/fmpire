@@ -3,7 +3,7 @@
 
 #include "button.h"
 #include "knob.h"
-#include "relative_container.h"
+#include "grid_container.h"
 #include "state_manager.h"
 
 namespace fmpire
@@ -13,7 +13,7 @@ namespace fmpire
 // portamento toggle and glide time and the master volume. Lives in the top
 // bar, so it is visible on every page.
 class GlobalPanel :
-	public RelativeContainer,
+	public GridContainer,
 	public Knob::Callback,
 	public Button::Callback,
 	public StateManager::GlobalListener

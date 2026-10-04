@@ -6,7 +6,6 @@
 #include "wavetable.h"
 #include "wavetable_creator.h"
 
-#define WAVEFORM_BOX_HEIGHT 40
 #define WAVEFORM_DRAG_THRESHOLD 5
 
 namespace fmpire
@@ -80,15 +79,15 @@ void WaveformSelector::onDisplay()
 	clip();
 
 	const GraphicsContext& context = getGraphicsContext();
-	float radius = theme->corner_radius;
-	float line_width = theme->line_thin;
+	float radius = corner_radius();
+	float line_width = line_thin();
 	float drawable_width = getWidth();
 	if (wavetable)
 	{
 		size_t w, h;
 
 		wavetable->get_size(w, h);
-		float box_height = WAVEFORM_BOX_HEIGHT;
+		float box_height = get_box_height();
 
 		std::vector<Point<float>> line(drawable_width);
 
@@ -109,8 +108,8 @@ void WaveformSelector::onDisplay()
 								 pos * box_height,
 								 getWidth(),
 								 box_height,
-								 theme->corner_radius,
-								 theme->line_thin,
+								 corner_radius(),
+								 line_thin(),
 								 corners);
 
 				theme->background.setFor(context);
@@ -119,8 +118,8 @@ void WaveformSelector::onDisplay()
 								 pos * box_height,
 								 getWidth(),
 								 box_height,
-								 theme->corner_radius,
-								 1,
+								 corner_radius(),
+								 line_very_thin(),
 								 corners);
 				continue;
 			}
@@ -132,8 +131,8 @@ void WaveformSelector::onDisplay()
 								 pos * box_height,
 								 getWidth(),
 								 box_height,
-								 theme->corner_radius,
-								 theme->line_thin,
+								 corner_radius(),
+								 line_thin(),
 								 corners);
 
 				theme->highlight.setFor(context);
@@ -142,8 +141,8 @@ void WaveformSelector::onDisplay()
 								 pos * box_height,
 								 getWidth(),
 								 box_height,
-								 theme->corner_radius,
-								 theme->line_thin,
+								 corner_radius(),
+								 line_thin(),
 								 corners);
 			}
 			else
@@ -154,8 +153,8 @@ void WaveformSelector::onDisplay()
 								 pos * box_height,
 								 getWidth(),
 								 box_height,
-								 theme->corner_radius,
-								 1,
+								 corner_radius(),
+								 line_very_thin(),
 								 corners);
 			}
 
@@ -170,12 +169,12 @@ void WaveformSelector::onDisplay()
 				hatch_color.alpha = 0.6f;
 				hatch_color.setFor(context, true);
 				fill_hatch(context,
-						   1,
-						   pos * box_height + 1,
-						   getWidth() - 2,
-						   box_height - 2,
-						   6,
-						   1);
+						   px(1),
+						   pos * box_height + px(1),
+						   getWidth() - px(2),
+						   box_height - px(2),
+						   px(6),
+						   px(1));
 				curve_color.alpha = 0.6f;
 			}
 
@@ -194,7 +193,7 @@ void WaveformSelector::onDisplay()
 			}
 
 			curve_color.setFor(context, true);
-			draw_line_string(context, line, 1);
+			draw_line_string(context, line, px(1));
 
 			Color(255, 255, 255).setFor(context);
 			const float index_text_size =
@@ -204,7 +203,7 @@ void WaveformSelector::onDisplay()
 							  theme->font.c_str(),
 							  index_text_size,
 							  Anchor::LEFT_CENTER,
-							  5,
+							  px(5),
 							  ((pos + 0.5f) * box_height),
 							  0,
 							  pos * box_height,
@@ -223,7 +222,7 @@ void WaveformSelector::onDisplay()
 								  theme->font.c_str(),
 								  tag_text_size,
 								  Anchor::RIGHT_CENTER,
-								  getWidth() - box_height * 0.5 - 12,
+								  getWidth() - box_height * 0.5 - px(12),
 								  ((pos + 0.5f) * box_height),
 								  0,
 								  pos * box_height,
@@ -235,12 +234,12 @@ void WaveformSelector::onDisplay()
 		if (dragging >= 0)
 		{
 			Line<float> line(0,
-							 drop_index * WAVEFORM_BOX_HEIGHT,
+							 drop_index * get_box_height(),
 							 getWidth(),
-							 drop_index * WAVEFORM_BOX_HEIGHT);
+							 drop_index * get_box_height());
 
 			theme->highlight.setFor(context);
-			line.draw(context, theme->line_thin);
+			line.draw(context, line_thin());
 		}
 	}
 
@@ -254,7 +253,7 @@ bool WaveformSelector::onMouse(const MouseEvent& event)
 		&& event.press)
 	{
 		float y = event.pos.getY();
-		float box_size = WAVEFORM_BOX_HEIGHT;
+		float box_size = get_box_height();
 		select_waveform(y / box_size);
 		dragging = -1;
 		last_mouse_pos = event.pos;
@@ -297,14 +296,14 @@ bool WaveformSelector::onMotion(const MotionEvent& event)
 		dragging = selected;
 		drag_and_drop =
 			new WaveformDragAndDrop(getTopLevelWidget(), wavetable, selected);
-		drag_and_drop->setSize(getWidth(), WAVEFORM_BOX_HEIGHT);
+		drag_and_drop->setSize(getWidth(), get_box_height());
 		drag_and_drop->update_position(event.absolutePos);
 		update_delete_button_visibility();
 		repaint();
 	}
 	else if (dragging >= 0)
 	{
-		drop_index = event.pos.getY() / WAVEFORM_BOX_HEIGHT + 0.5;
+		drop_index = event.pos.getY() / get_box_height() + 0.5;
 	}
 	return FMpireWidget::onMotion(event);
 }
@@ -371,12 +370,12 @@ void WaveformSelector::update_delete_button_visibility()
 
 void WaveformSelector::update_delete_button_positions()
 {
-	const float box_size = WAVEFORM_BOX_HEIGHT;
+	const float box_size = get_box_height();
 	for (size_t i = 0; i < delete_buttons.size(); i++)
 	{
 		delete_buttons[i]->setAbsolutePos(
 			getAbsolutePos()
-			+ Point<int>(getWidth() - 5 - box_size * 0.5,
+			+ Point<int>(getWidth() - px(5) - box_size * 0.5,
 						 box_size * (0.25 + i)));
 		delete_buttons[i]->setWidth(box_size * 0.5);
 		delete_buttons[i]->setHeight(box_size * 0.5);
@@ -406,7 +405,7 @@ void WaveformDragAndDrop::onDisplay()
 					 0,
 					 getWidth(),
 					 getHeight(),
-					 theme->corner_radius,
+					 corner_radius(),
 					 0);
 
 	theme->background.setFor(context);
@@ -415,7 +414,8 @@ void WaveformDragAndDrop::onDisplay()
 					 0,
 					 getWidth(),
 					 getHeight(),
-					 theme->corner_radius);
+					 corner_radius(),
+					 line_very_thin());
 
 	size_t drawable_width = getWidth();
 	std::vector<Point<float>> line(drawable_width);
@@ -439,7 +439,7 @@ void WaveformDragAndDrop::onDisplay()
 	}
 
 	theme->highlight.setFor(context);
-	draw_line_string(context, line, 1);
+	draw_line_string(context, line, px(1));
 
 	Color(255, 255, 255).setFor(context);
 	const float index_text_size =
@@ -449,7 +449,7 @@ void WaveformDragAndDrop::onDisplay()
 					  theme->font.c_str(),
 					  index_text_size,
 					  Anchor::LEFT_CENTER,
-					  5,
+					  px(5),
 					  (0.5f * getHeight()),
 					  0,
 					  0,
@@ -462,8 +462,8 @@ void WaveformDragAndDrop::onDisplay()
 					 0,
 					 getWidth(),
 					 getHeight(),
-					 theme->corner_radius,
-					 theme->line_thin);
+					 corner_radius(),
+					 line_thin());
 }
 
 bool WaveformDragAndDrop::onMotion(const MotionEvent& event)
@@ -478,10 +478,10 @@ void WaveformDragAndDrop::update_position(Point<double> absolutePos)
 	uint32_t window_width = getWindow().getWidth();
 	uint32_t window_height = getWindow().getHeight();
 
-	float pos_x = absolutePos.getX() + 5;
+	float pos_x = absolutePos.getX() + px(5);
 	if (pos_x + getWidth() > window_width)
 	{
-		pos_x = absolutePos.getX() - 5 - getWidth();
+		pos_x = absolutePos.getX() - px(5) - getWidth();
 	}
 
 	float pos_y =

@@ -9,16 +9,16 @@ ModulatorEditor::ModulatorEditor(Widget* parent, StateManager& state_mgr) :
 	GridContainer(parent),
 	model(state_mgr.get_modulation())
 {
-	add_row(1, 0, 0, 0, 0);
-	add_column(4, 0, 0, 0, 0);
-	add_column(12, 0, 0, 0, 0);
-	add_column(4, 0, 0, 0, 0);
+	add_row(1, 0, 0);
+	add_column(4, 0, 0);
+	add_column(12, 0, 0);
+	add_column(4, 0, 0);
 
 	// left: source list with Add/Remove underneath
 	list_column = new GridContainer(this);
-	list_column->add_row(1, 0, 0, 0, 0);
-	list_column->add_row(0.1f, 0, 0, 0, 0);
-	list_column->add_column(1, 0, 0, 0, 0);
+	list_column->add_row(1, 0, 0);
+	list_column->add_row(0.1f, 0, 0);
+	list_column->add_column(1, 0, 0);
 	put(list_column, 0, 0);
 
 	list_scroll = new ScrollContainer(list_column);
@@ -28,10 +28,10 @@ ModulatorEditor::ModulatorEditor(Widget* parent, StateManager& state_mgr) :
 	source_list = new ModSourceList(list_scroll, state_mgr);
 
 	button_grid = new GridContainer(list_column);
-	button_grid->add_row(1, 0, 0, 0, 0);
-	button_grid->add_column(1, 0, 0, 0, 0);
-	button_grid->add_column(1, 0, 0, 0, 0);
-	button_grid->add_column(1, 0, 0, 0, 0);
+	button_grid->add_row(1, 0, 0);
+	button_grid->add_column(1, 0, 0);
+	button_grid->add_column(1, 0, 0);
+	button_grid->add_column(1, 0, 0);
 	list_column->put(button_grid, 1, 0);
 
 	add_envelope_button = new Button(button_grid);
@@ -81,6 +81,12 @@ void ModulatorEditor::on_press(Button* const button)
 	{
 		model.remove_modulator(model.get_selected_modulator());
 	}
+}
+
+void ModulatorEditor::onResize(const ResizeEvent& event)
+{
+	GridContainer::onResize(event);
+	list_scroll->set_scroll_area(0, source_list->get_content_height());
 }
 
 void ModulatorEditor::on_modulation_changed()

@@ -16,6 +16,9 @@ class WavetableCreator;
 class WaveformSelector : public FMpireWidget, public Button::Callback
 {
 public:
+	// the height of the box of one waveform
+	float get_box_height() const { return px(40); }
+
 	WaveformSelector(Widget* parent);
 	virtual ~WaveformSelector() noexcept;
 

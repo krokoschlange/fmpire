@@ -13,7 +13,12 @@ namespace fmpire
 
 namespace
 {
-constexpr float LEFT_LABEL_PADDING = 0.15f;
+// in design pixels, see FMpireWidget::px
+constexpr float LEFT_LABEL_PADDING = 5.0f;
+constexpr float BOX_INSET = 1.5f;
+// the space under the box that a label below takes
+constexpr float BELOW_LABEL_HEIGHT = 9.0f;
+constexpr float BELOW_LABEL_CENTER = 3.5f;
 constexpr float MAX_LABEL_PROPORTION = 0.9f;
 constexpr double DRAG_THRESHOLD = 3.0;
 constexpr size_t MAX_EDIT_DIGITS = 10;
@@ -128,7 +133,7 @@ void IntEditor::update_left_label_metrics(const GraphicsContext& context)
 		return;
 	}
 
-	const float padding = getHeight() * LEFT_LABEL_PADDING;
+	const float padding = px(LEFT_LABEL_PADDING);
 	const float max_label_width =
 		getWidth() * (fixed_width ? label_proportion : 0.5f);
 
@@ -159,8 +164,8 @@ void IntEditor::onDisplay()
 
 	update_left_label_metrics(context);
 
-	float radius = theme->corner_radius;
-	float line_width = theme->line_thin;
+	float radius = corner_radius();
+	float line_width = line_thin();
 	theme->background.setFor(context);
 
 	const bool label_left = label_position == LabelPosition::LEFT;
@@ -168,8 +173,9 @@ void IntEditor::onDisplay()
 	float box_left = get_box_left();
 	float box_width = getWidth() - box_left;
 	float zone_width = box_width * 0.2;
-	float box_top = 0.05 * getHeight();
-	float box_bottom = (label_left ? 0.95 : 0.75) * getHeight();
+	float box_top = px(BOX_INSET);
+	float box_bottom = label_left ? getHeight() - px(BOX_INSET)
+								  : getHeight() - px(BELOW_LABEL_HEIGHT);
 	float box_center = (box_top + box_bottom) / 2;
 	float box_height = box_bottom - box_top;
 
@@ -274,13 +280,13 @@ void IntEditor::onDisplay()
 		}
 		else
 		{
-			const float caret_x = text_center_x + text_width / 2 + 1;
+			const float caret_x = text_center_x + text_width / 2 + px(1);
 			Color(1.0f, 1.0f, 1.0f).setFor(context);
 			Line<float> caret(caret_x,
 							  box_center - text_size * 0.5f,
 							  caret_x,
 							  box_center + text_size * 0.5f);
-			caret.draw(context, theme->line_thin);
+			caret.draw(context, line_thin());
 		}
 	}
 
@@ -329,7 +335,7 @@ void IntEditor::onDisplay()
 						  theme->font.c_str(),
 						  left_label_size,
 						  Anchor::LEFT_CENTER,
-						  getHeight() * LEFT_LABEL_PADDING,
+						  px(LEFT_LABEL_PADDING),
 						  box_center,
 						  0,
 						  0,
@@ -347,7 +353,7 @@ void IntEditor::onDisplay()
 						  below_label_size,
 						  Anchor::CENTER,
 						  getWidth() * 0.5,
-						  getHeight() * 0.9,
+						  getHeight() - px(BELOW_LABEL_CENTER),
 						  0,
 						  0,
 						  getWidth(),

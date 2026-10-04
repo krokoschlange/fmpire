@@ -26,7 +26,12 @@ public:
 	virtual ~OscillatorVoice() noexcept;
 
 	// The oscillator of the current patch this voice plays.
-	void set_oscillator(const Oscillator* const osc) { oscillator = osc; }
+	void set_oscillator(const Oscillator* const osc)
+	{
+		oscillator = osc;
+		// the rows point into the wavetable of the previous patch
+		row_valid = false;
+	}
 
 	void init(std::default_random_engine& rand,
 			  const int note,
@@ -130,6 +135,30 @@ private:
 	std::array<float, FMPIRE_MAX_UNISON_AMOUNT> unison_detunes;
 	std::array<float, FMPIRE_MAX_UNISON_AMOUNT> unison_pans;
 	size_t reference_index;
+
+	// What run_one_sample derives from the parameters. The parameters only
+	// change from time to time (a knob, a slow modulation), so these are
+	// recomputed when the value they depend on is different from the one they
+	// were computed for, instead of with trigonometry and exponentials for
+	// every unison voice in every sample.
+	float inv_samplerate;
+	// the wavetable rows of `cached_row_position`, valid within one patch
+	bool row_valid;
+	float cached_row_position;
+	Wavetable::Row cached_row;
+	// the left/right gain of each unison voice for `cached_spread`
+	bool pan_valid;
+	float cached_spread;
+	std::array<float, FMPIRE_MAX_UNISON_AMOUNT> pan_left;
+	std::array<float, FMPIRE_MAX_UNISON_AMOUNT> pan_right;
+	// the frequency factor of each unison voice for `cached_unison_detune`
+	bool ratio_valid;
+	float cached_unison_detune;
+	std::array<float, FMPIRE_MAX_UNISON_AMOUNT> unison_ratio;
+	// the frequency factor of the detune and the note shift
+	bool detune_valid;
+	float cached_detune;
+	float detune_factor;
 
 	// noise mode: one noise stream per unison voice, from one random generator
 	NoiseSource noise_source;

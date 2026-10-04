@@ -10,19 +10,19 @@ namespace fmpire
 OscillatorBar::OscillatorBar(Widget* parent, StateManager& state_mgr) :
 	GridContainer(parent)
 {
-	add_row(1, 0, 0, 0, 0);
-	add_column(1, 0, 0, 0, 0);
+	add_row(1, 0, 0);
+	add_column(1, 0, 0);
 
 	scroll = new ScrollContainer(this);
 	scroll->set_scroll_mode(ScrollContainer::HORIZONTAL);
 	put(scroll, 0, 0);
 
 	content = new GridContainer(scroll);
-	content->add_row(1, 0, 0, 0, 0);
+	content->add_row(1, 0, 0);
 
 	for (size_t osc_idx = 0; osc_idx < oscillator_settings.size(); osc_idx++)
 	{
-		content->add_column(1, 0, 0, 0, 0);
+		content->add_column(1, 0, 0);
 
 		borders[osc_idx] = new Border(content);
 		content->put(borders[osc_idx], 0, osc_idx);

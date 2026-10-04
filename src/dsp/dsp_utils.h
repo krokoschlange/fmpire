@@ -2,10 +2,14 @@
 #define DSP_UTILS_H_INCLUDED
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <numbers>
 #include <vector>
+
+#include "utils.h"
 
 namespace fmpire
 {
@@ -31,6 +35,62 @@ inline float one_pole_coefficient(const float cutoff, const double sample_rate)
 	return 1.0f
 		 - std::exp(-2.0f * std::numbers::pi_v<float>
 					* cutoff / static_cast<float>(sample_rate));
+}
+
+// 2^x with a relative error of about 1e-7, without a library call (x is
+// clamped to what a float can hold).
+inline float exp2_fast(float x)
+{
+	x = std::clamp(x, -125.0f, 125.0f);
+	const float whole = floor_fast(x + 0.5f);
+	const float f = x - whole; // -0.5 .. 0.5
+	const float poly =
+		1.0f
+		+ f
+			  * (0.69314718f
+				 + f
+					   * (0.24022651f
+						  + f
+								* (0.05550411f
+								   + f
+										 * (0.00961813f
+											+ f
+												  * (0.00133336f
+													 + f * 0.00015403f)))));
+	// 2^whole through the exponent bits
+	const int32_t exponent = static_cast<int32_t>(whole) + 127;
+	return poly * std::bit_cast<float>(exponent << 23);
+}
+
+// sin(2 * pi * turns), with an error below 1e-7, for LFOs of any phase
+inline float sin_turns(const float turns)
+{
+	// to -0.5 .. 0.5, then folded so the angle stays within a quarter turn
+	float q = turns - floor_fast(turns + 0.5f);
+	q = q > 0.25f ? 0.5f - q : (q < -0.25f ? -0.5f - q : q);
+	const float angle = q * (2.0f * std::numbers::pi_v<float>);
+	const float squared = angle * angle;
+	return angle
+		 * (1.0f
+			+ squared
+				  * (-1.0f / 6.0f
+					 + squared
+						   * (1.0f / 120.0f
+							  + squared
+									* (-1.0f / 5040.0f
+									   + squared
+											 * (1.0f / 362880.0f
+												+ squared
+													  * (-1.0f
+														 / 39916800.0f))))));
+}
+
+// tanh with an error around 1e-7 (the sound of a waveshaper is made of what it
+// does to the signal, so this one stays as accurate as the library's).
+inline float tanh_fast(const float x)
+{
+	const float e = exp2_fast(std::clamp(x, -9.0f, 9.0f) * 2.8853901f);
+	return (e - 1.0f) / (e + 1.0f);
 }
 
 inline float db_to_gain(const float db)

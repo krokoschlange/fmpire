@@ -16,7 +16,6 @@ class GlobalPanel;
 class GridContainer;
 class KeyboardBar;
 class OscillatorPage;
-class RelativeContainer;
 class SourceListPage;
 class WavetableEditor;
 
@@ -57,7 +56,7 @@ protected:
 private:
 	StateManager state_manager;
 	Ref<GridContainer> grid;
-	Ref<RelativeContainer> top_bar;
+	Ref<GridContainer> top_bar;
 	Ref<Selector> tab_selector;
 	Ref<GlobalPanel> global_panel;
 	Ref<OscillatorPage> oscillator_page;

@@ -1,6 +1,7 @@
 #include "phaser.h"
 
 #include "dsp_utils.h"
+#include "utils.h"
 
 #include <algorithm>
 #include <array>
@@ -74,7 +75,7 @@ public:
 		// there over the block
 		phase += static_cast<float>(n) * values[RATE]
 			   / static_cast<float>(sample_rate);
-		phase -= std::floor(phase);
+		phase = wrap_unit(phase);
 
 		std::array<float, 2> steps;
 		for (size_t channel = 0; channel < 2; channel++)
@@ -118,7 +119,7 @@ public:
 				}
 
 				// the soft limit keeps strong feedback from blowing up
-				feedback_state[channel] = flush_denormal(std::tanh(signal));
+				feedback_state[channel] = flush_denormal(tanh_fast(signal));
 				channels[channel][sample] = signal;
 			}
 		}

@@ -57,9 +57,9 @@ float shape_sample(const float x, const int shape)
 		return std::sin(x * (std::numbers::pi_v<float> * 0.5f));
 	case ASYMMETRIC:
 		// the negative half saturates later than the positive one
-		return x >= 0.0f ? std::tanh(x) : 1.5f * std::tanh(x / 1.5f);
+		return x >= 0.0f ? tanh_fast(x) : 1.5f * tanh_fast(x / 1.5f);
 	default:
-		return std::tanh(x);
+		return tanh_fast(x);
 	}
 }
 

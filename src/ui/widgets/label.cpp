@@ -27,14 +27,14 @@ void Label::onDisplay()
 
 	const GraphicsContext& context = getGraphicsContext();
 
-	float line_width = theme->line_thin;
+	float line_width = line_thin();
 	theme->foreground.setFor(context);
 	draw_rounded_box(context,
 					 0,
 					 0,
 					 getWidth(),
 					 getHeight(),
-					 theme->corner_radius,
+					 corner_radius(),
 					 line_width);
 	Color(255, 255, 255).setFor(context);
 	const float text_size = scaled_font_size(font_role::TITLE, window->get_ui_scale());

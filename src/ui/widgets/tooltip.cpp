@@ -82,13 +82,13 @@ void Tooltip::onDisplay()
 	width += font_size;
 	height += font_size;
 
-	float x = getAbsoluteX() + 20;
+	float x = getAbsoluteX() + px(20);
 	float y = getAbsoluteY();
 
 	y = std::min(y, parent->getHeight() - height);
 	if (x + width > parent->getWidth())
 	{
-		x = getAbsoluteX() - 20 - width;
+		x = getAbsoluteX() - px(20) - width;
 	}
 
 	theme->background.setFor(context);
@@ -97,8 +97,8 @@ void Tooltip::onDisplay()
 					 y,
 					 width,
 					 height,
-					 theme->corner_radius,
-					 theme->line_thin);
+					 corner_radius(),
+					 line_thin());
 
 	Color(255, 255, 255).setFor(context);
 	draw_text(context,
@@ -115,8 +115,8 @@ void Tooltip::onDisplay()
 					 y,
 					 width,
 					 height,
-					 theme->corner_radius,
-					 theme->line_thin);
+					 corner_radius(),
+					 line_thin());
 }
 
 bool Tooltip::handle_motion(const MotionEvent& event)

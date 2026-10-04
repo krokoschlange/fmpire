@@ -89,7 +89,7 @@ void Button::onDisplay()
 		theme->highlight.setFor(context);
 		break;
 	}
-	float line_width = theme->line_thin;
+	float line_width = line_thin();
 	if (draw_bg)
 	{
 		fill_rounded_box(context,
@@ -97,7 +97,7 @@ void Button::onDisplay()
 						 0,
 						 getWidth(),
 						 getHeight(),
-						 theme->corner_radius,
+						 corner_radius(),
 						 line_width);
 	}
 
@@ -122,7 +122,7 @@ void Button::onDisplay()
 					 0,
 					 getWidth(),
 					 getHeight(),
-					 theme->corner_radius,
+					 corner_radius(),
 					 line_width);
 
 	Color(255, 255, 255).setFor(context);

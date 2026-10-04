@@ -45,19 +45,19 @@ ModulatorSettingsPanel::ModulatorSettingsPanel(
 	beats_numerator(1),
 	beats_denominator(4)
 {
-	add_row(4, 0, 0, 0, 0); // shape
-	add_row(3, 0, 0, 0, 0);  // timing
-	add_row(2, 0, 0, 0, 0);  // grid
-	add_column(1, 0, 0, 0, 0);
+	add_row(4, 0, 0); // shape
+	add_row(3, 0, 0);  // timing
+	add_row(2, 0, 0);  // grid
+	add_column(1, 0, 0);
 
 	// Shape
 	shape_border = new Border(this);
 	shape_grid = new GridContainer(shape_border);
-	shape_grid->add_row(1, 0, 0, 0, 0);
-	shape_grid->add_row(2, 0, 0, 0, 0);
-	shape_grid->add_row(1, 0, 0, 0, 0);
-	shape_grid->add_column(1, 0, 0, 0, 0);
-	shape_grid->add_column(1, 0, 0, 0, 0);
+	shape_grid->add_row(1, 0, 0);
+	shape_grid->add_row(2, 0, 0);
+	shape_grid->add_row(1, 0, 0);
+	shape_grid->add_column(1, 0, 0);
+	shape_grid->add_column(1, 0, 0);
 	put(shape_border, 0, 0);
 
 	type_selector = new Selector(shape_grid);
@@ -97,10 +97,10 @@ ModulatorSettingsPanel::ModulatorSettingsPanel(
 	// Timing
 	timing_border = new Border(this);
 	timing_grid = new GridContainer(timing_border);
-	timing_grid->add_row(1, 0, 0, 0, 0);
-	timing_grid->add_row(1, 0, 0, 0, 0);
-	timing_grid->add_row(1, 0, 0, 0, 0);
-	timing_grid->add_column(1, 0, 0, 0, 0);
+	timing_grid->add_row(1, 0, 0);
+	timing_grid->add_row(1, 0, 0);
+	timing_grid->add_row(1, 0, 0);
+	timing_grid->add_column(1, 0, 0);
 	put(timing_border, 1, 0);
 
 	timing_selector = new Selector(timing_grid);
@@ -118,9 +118,9 @@ ModulatorSettingsPanel::ModulatorSettingsPanel(
 	timing_grid->put(length_editor, 1, 0);
 
 	beats_grid = new GridContainer(timing_grid);
-	beats_grid->add_row(1, 0, 0, 0, 0);
-	beats_grid->add_row(1, 0, 0, 0, 0);
-	beats_grid->add_column(1, 0, 0, 0, 0);
+	beats_grid->add_row(1, 0, 0);
+	beats_grid->add_row(1, 0, 0);
+	beats_grid->add_column(1, 0, 0);
 	timing_grid->put(beats_grid, 1, 0, 2, 1);
 
 	numerator_editor = new IntEditor(beats_grid);
@@ -144,9 +144,9 @@ ModulatorSettingsPanel::ModulatorSettingsPanel(
 	// Grid
 	grid_border = new Border(this);
 	grid_grid = new GridContainer(grid_border);
-	grid_grid->add_row(1, 0, 0, 0, 0);
-	grid_grid->add_row(1, 0, 0, 0, 0);
-	grid_grid->add_column(1, 0, 0, 0, 0);
+	grid_grid->add_row(1, 0, 0);
+	grid_grid->add_row(1, 0, 0);
+	grid_grid->add_column(1, 0, 0);
 	put(grid_border, 2, 0);
 
 	grid_x_editor = new IntEditor(grid_grid);

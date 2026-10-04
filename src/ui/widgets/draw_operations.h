@@ -44,7 +44,7 @@ void draw_rounded_box(const GraphicsContext& context,
 					  float width,
 					  float height,
 					  float radius,
-					  float line_width = 1,
+					  float line_width,
 					  Corner corners = Corner::ALL);
 void fill_rounded_box(const GraphicsContext& context,
 					  float left,
@@ -52,7 +52,7 @@ void fill_rounded_box(const GraphicsContext& context,
 					  float width,
 					  float height,
 					  float radius,
-					  float line_width = 1,
+					  float line_width,
 					  Corner corners = Corner::ALL);
 void clip_rounded_box(const GraphicsContext& context,
 					  float left,
@@ -60,7 +60,7 @@ void clip_rounded_box(const GraphicsContext& context,
 					  float width,
 					  float height,
 					  float radius,
-					  float line_width = 1,
+					  float line_width,
 					  Corner corners = Corner::ALL);
 
 void draw_text(const GraphicsContext& context,
@@ -120,8 +120,8 @@ void fill_hatch(const GraphicsContext& context,
 				float top,
 				float width,
 				float height,
-				float spacing = 6,
-				float line_width = 1);
+				float spacing,
+				float line_width);
 
 void draw_line_string(const GraphicsContext& context,
 					  const std::vector<Point<float>>& points,

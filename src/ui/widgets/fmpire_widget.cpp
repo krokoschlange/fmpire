@@ -1,5 +1,8 @@
 #include "fmpire_widget.h"
 
+#include <algorithm>
+#include <cmath>
+
 #include "draw_operations.h"
 #include "fmpire_ui.h"
 #include "fmpire_window.h"
@@ -21,6 +24,36 @@ FMpireWidget::~FMpireWidget() noexcept
 {
 }
 
+float FMpireWidget::px(const float design_px) const
+{
+	return window->px(design_px);
+}
+
+int FMpireWidget::ipx(const float design_px) const
+{
+	return std::max(0, static_cast<int>(std::lround(px(design_px))));
+}
+
+float FMpireWidget::line_very_thin() const
+{
+	return px(theme->line_very_thin);
+}
+
+float FMpireWidget::line_thin() const
+{
+	return px(theme->line_thin);
+}
+
+float FMpireWidget::line_thick() const
+{
+	return px(theme->line_thick);
+}
+
+float FMpireWidget::corner_radius() const
+{
+	return px(theme->corner_radius);
+}
+
 void FMpireWidget::set_irrelevant(const bool value)
 {
 	if (irrelevant != value)
@@ -35,7 +68,7 @@ void FMpireWidget::draw_irrelevant_overlay(const GraphicsContext& context) const
 	Color hatch_color = theme->foreground;
 	hatch_color.alpha = 0.5f;
 	hatch_color.setFor(context, true);
-	fill_hatch(context, 0, 0, getWidth(), getHeight(), 6, 1);
+	fill_hatch(context, 0, 0, getWidth(), getHeight(), px(6), px(1));
 }
 
 void FMpireWidget::set_clip_area(Rectangle<float> area,

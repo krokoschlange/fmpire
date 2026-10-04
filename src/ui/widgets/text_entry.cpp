@@ -72,7 +72,7 @@ void TextEntry::update_scroll()
 		return;
 	}
 
-	const float padding = 5.0f;
+	const float padding = px(5);
 	const float visible_width = std::max(getWidth() - 2 * padding, 0.0f);
 	const float cursor_x = get_text_advance(value.substr(0, cursor_position));
 
@@ -103,8 +103,8 @@ void TextEntry::onDisplay()
 					 0,
 					 getWidth(),
 					 getHeight(),
-					 theme->corner_radius,
-					 theme->line_very_thin);
+					 corner_radius(),
+					 line_very_thin());
 
 	Color(255, 255, 255).setFor(context);
 	draw_text(context,
@@ -112,14 +112,14 @@ void TextEntry::onDisplay()
 			  theme->font.c_str(),
 			  scaled_font_size(font_role::BODY, window->get_ui_scale()),
 			  Anchor::LEFT_CENTER,
-			  5 - scroll_offset,
+			  px(5) - scroll_offset,
 			  getHeight() * 0.5);
 
 	if (static_cast<FMpireUI*>(getTopLevelWidget())->get_focus() == this
 		&& cursor_position >= 0)
 	{
 		const float cursor_x =
-			5 - scroll_offset
+			px(5) - scroll_offset
 			+ get_text_advance(value.substr(0, cursor_position));
 
 		Color(1.0f, 1.0f, 1.0f).setFor(context);
@@ -127,7 +127,7 @@ void TextEntry::onDisplay()
 						 getHeight() * 0.125,
 						 cursor_x,
 						 getHeight() * 0.875);
-		line.draw(context, theme->line_thin);
+		line.draw(context, line_thin());
 	}
 }
 
@@ -141,7 +141,7 @@ bool TextEntry::onMouse(const MouseEvent& event)
 		cursor_position = 0;
 		std::wstring_convert<std::codecvt_utf8<wchar_t>, wchar_t> converter;
 
-		float text_click_pos = event.pos.getX() - 5 + scroll_offset;
+		float text_click_pos = event.pos.getX() - px(5) + scroll_offset;
 
 		cairo_surface_t* temp_surface =
 			cairo_image_surface_create(CAIRO_FORMAT_ARGB32, 1, 1);

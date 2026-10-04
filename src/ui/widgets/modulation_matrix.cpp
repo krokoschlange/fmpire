@@ -18,9 +18,9 @@ ModulationMatrix::ModulationMatrix(Widget* parent, StateManager& state_mgr) :
 	type(0),
 	refreshing(false)
 {
-	add_row(1, 0, 0, 0, 34);
-	add_row(12, 0, 0, 0, 0);
-	add_column(1, 0, 0, 0, 0);
+	add_fixed_row(34, 0, 0);
+	add_row(12, 0, 0);
+	add_column(1, 0, 0);
 
 	type_selector = new Selector(this);
 	for (const char* const name : type_names)
@@ -33,12 +33,12 @@ ModulationMatrix::ModulationMatrix(Widget* parent, StateManager& state_mgr) :
 
 	// a header row and column with the oscillator numbers, then the knobs
 	matrix_grid = new GridContainer(this);
-	matrix_grid->add_row(0.7f, 0, 0, 0, 0);
-	matrix_grid->add_column(0.7f, 0, 0, 0, 0);
+	matrix_grid->add_row(0.7f, 0, 0);
+	matrix_grid->add_column(0.7f, 0, 0);
 	for (size_t osc = 0; osc < FMPIRE_OSC_COUNT; osc++)
 	{
-		matrix_grid->add_row(1, 0, 0, 0, 0);
-		matrix_grid->add_column(1, 0, 0, 0, 0);
+		matrix_grid->add_row(1, 0, 0);
+		matrix_grid->add_column(1, 0, 0);
 	}
 	put(matrix_grid, 1, 0);
 

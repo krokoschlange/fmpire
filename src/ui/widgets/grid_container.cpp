@@ -1,5 +1,8 @@
 #include "grid_container.h"
 
+#include <algorithm>
+#include <cmath>
+
 namespace fmpire
 {
 
@@ -14,20 +17,30 @@ GridContainer::~GridContainer()
 
 void GridContainer::add_row(const float weight,
 							const float pad_front,
-							const float pad_back,
-							const int min_size,
-							const int max_size)
+							const float pad_back)
 {
-	rows.push_back({weight, pad_front, pad_back, min_size, max_size, 0});
+	rows.push_back({weight, false, pad_front, pad_back});
 }
 
 void GridContainer::add_column(const float weight,
 							   const float pad_front,
-							   const float pad_back,
-							   const int min_size,
-							   const int max_size)
+							   const float pad_back)
 {
-	columns.push_back({weight, pad_front, pad_back, min_size, max_size, 0});
+	columns.push_back({weight, false, pad_front, pad_back});
+}
+
+void GridContainer::add_fixed_row(const float size,
+								  const float pad_front,
+								  const float pad_back)
+{
+	rows.push_back({size, true, pad_front, pad_back});
+}
+
+void GridContainer::add_fixed_column(const float size,
+									 const float pad_front,
+									 const float pad_back)
+{
+	columns.push_back({size, true, pad_front, pad_back});
 }
 
 void GridContainer::remove_row(const uint row)
@@ -53,39 +66,27 @@ void GridContainer::remove_column(const uint column)
 void GridContainer::configure_row(const uint row,
 								  const float weight,
 								  const float pad_front,
-								  const float pad_back,
-								  const int min_size,
-								  const int max_size)
+								  const float pad_back)
 {
 	if (row >= rows.size())
 	{
 		return;
 	}
 
-	rows[row].weight = weight;
-	rows[row].pad_front = pad_front;
-	rows[row].pad_back = pad_back;
-	rows[row].min_size = min_size;
-	rows[row].max_size = max_size;
+	rows[row] = {weight, false, pad_front, pad_back};
 }
 
 void GridContainer::configure_column(const uint column,
 									 const float weight,
 									 const float pad_front,
-									 const float pad_back,
-									 const int min_size,
-									 const int max_size)
+									 const float pad_back)
 {
 	if (column >= columns.size())
 	{
 		return;
 	}
 
-	columns[column].weight = weight;
-	columns[column].pad_front = pad_front;
-	columns[column].pad_back = pad_back;
-	columns[column].min_size = min_size;
-	columns[column].max_size = max_size;
+	columns[column] = {weight, false, pad_front, pad_back};
 }
 
 void GridContainer::put(SubWidget* widget,
@@ -127,33 +128,33 @@ void GridContainer::onPositionChanged(const PositionChangedEvent& event)
 void GridContainer::onResize(const ResizeEvent& event)
 {
 	remove_invalid_children();
-	std::vector<uint> row_borders =
+	const std::vector<int> row_borders =
 		distribute_space(rows, event.size.getHeight());
-	std::vector<uint> column_borders =
+	const std::vector<int> column_borders =
 		distribute_space(columns, event.size.getWidth());
+
+	const Point<int> pos = getAbsolutePos();
 
 	for (GridChild& grid_child : grid)
 	{
-		uint min_x = column_borders[grid_child.column]
-				   + columns[grid_child.column].pad_front;
-		uint max_x =
-			column_borders[grid_child.column + grid_child.column_span]
-			- columns[grid_child.column + grid_child.column_span - 1].pad_back;
+		const size_t last_column =
+			grid_child.column + grid_child.column_span;
+		const size_t last_row = grid_child.row + grid_child.row_span;
 
-		uint min_y =
-			row_borders[grid_child.row] + rows[grid_child.row].pad_front;
-		uint max_y = row_borders[grid_child.row + grid_child.row_span]
-				   - rows[grid_child.row + grid_child.row_span - 1].pad_back;
+		const int min_x = column_borders[grid_child.column]
+						+ ipx(columns[grid_child.column].pad_front);
+		const int max_x = std::max(min_x,
+								   column_borders[last_column]
+									   - ipx(columns[last_column - 1].pad_back));
 
-		Point<int> pos = getAbsolutePos();
+		const int min_y =
+			row_borders[grid_child.row] + ipx(rows[grid_child.row].pad_front);
+		const int max_y = std::max(min_y,
+								   row_borders[last_row]
+									   - ipx(rows[last_row - 1].pad_back));
 
-		min_x += pos.getX();
-		max_x += pos.getX();
-
-		min_y += pos.getY();
-		max_y += pos.getY();
-
-		grid_child.widget->setAbsolutePos(min_x, min_y);
+		grid_child.widget->setAbsolutePos(min_x + pos.getX(),
+										  min_y + pos.getY());
 		grid_child.widget->setSize(max_x - min_x, max_y - min_y);
 	}
 }
@@ -197,55 +198,46 @@ void GridContainer::remove_invalid_children()
 	}
 }
 
-std::vector<uint> GridContainer::distribute_space(std::vector<GridRow>& items,
-												  uint space)
+std::vector<int> GridContainer::distribute_space(
+	const std::vector<GridRow>& items,
+	const int space) const
 {
-	std::vector<int> allocated(items.size(), 0);
-	uint available = space;
-
-	while (available > 0)
-	{
-		uint selected = items.size();
-		float min_param = std::numeric_limits<float>::infinity();
-
-		for (size_t item_idx = 0; item_idx < items.size(); item_idx++)
-		{
-			if (items[item_idx].max_size > items[item_idx].min_size
-				&& allocated[item_idx] >= items[item_idx].max_size)
-			{
-				continue;
-			}
-
-			if (items[item_idx].min_size > allocated[item_idx])
-			{
-				selected = item_idx;
-				break;
-			}
-
-			float param = allocated[item_idx] / items[item_idx].weight;
-
-			if (param < min_param)
-			{
-				min_param = param;
-				selected = item_idx;
-			}
-		}
-
-		// every max size reached, nowhere to put extra space
-		if (selected >= items.size())
-		{
-			break;
-		}
-
-		allocated[selected]++;
-		available--;
-	}
-
-	std::vector<uint> borders(items.size() + 1, 0);
+	// the fixed tracks first (as much as there is room for), the weighted ones
+	// share what is left, with the rounding spread over the borders so that
+	// the sizes add up to exactly the space
+	std::vector<int> sizes(items.size(), 0);
+	int remaining = space;
+	float total_weight = 0;
 
 	for (size_t item_idx = 0; item_idx < items.size(); item_idx++)
 	{
-		borders[item_idx + 1] = borders[item_idx] + allocated[item_idx];
+		if (items[item_idx].fixed)
+		{
+			sizes[item_idx] = std::min(ipx(items[item_idx].weight), remaining);
+			remaining -= sizes[item_idx];
+		}
+		else
+		{
+			total_weight += items[item_idx].weight;
+		}
+	}
+
+	std::vector<int> borders(items.size() + 1, 0);
+	float weight_so_far = 0;
+	int weighted_allocated = 0;
+
+	for (size_t item_idx = 0; item_idx < items.size(); item_idx++)
+	{
+		if (!items[item_idx].fixed && total_weight > 0)
+		{
+			weight_so_far += items[item_idx].weight;
+			const int allocated_until = static_cast<int>(
+				std::lround(remaining * weight_so_far / total_weight));
+			sizes[item_idx] = allocated_until - weighted_allocated;
+			weighted_allocated = allocated_until;
+		}
+
+		borders[item_idx + 1] = borders[item_idx] + sizes[item_idx];
 	}
 
 	return borders;

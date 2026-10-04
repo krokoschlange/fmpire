@@ -1,6 +1,7 @@
 #include "wavetable.h"
 
 #include "utils.h"
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 
@@ -9,7 +10,10 @@ namespace fmpire
 
 Wavetable::Wavetable() :
 	width(0),
-	height(0)
+	height(0),
+	stride(1),
+	width_float(0.0f),
+	last_phase(0)
 {
 }
 
@@ -17,53 +21,58 @@ Wavetable::~Wavetable() noexcept
 {
 }
 
+Wavetable::Row Wavetable::row(const float position) const
+{
+	Row at;
+	if (data.empty())
+	{
+		return at;
+	}
+
+	const float scaled =
+		std::clamp(position, 0.0f, 1.0f) * static_cast<float>(height - 1);
+	const size_t lower =
+		std::min(static_cast<size_t>(static_cast<int>(scaled)), height - 1);
+	const size_t upper = std::min(lower + 1, height - 1);
+	at.lower = data.data() + lower * stride;
+	at.upper = data.data() + upper * stride;
+	at.fraction = scaled - static_cast<float>(lower);
+	return at;
+}
+
 float Wavetable::sample(const float position,
 						const float phase,
 						const bool interp_waves,
 						const bool interp_phase) const
 {
-	if (data.size() == 0)
+	const Row at = row(position);
+	if (!at)
 	{
 		return 0;
 	}
 
 	// any phase is fine (phase modulation goes below 0 and above 1)
-	const float wrapped_phase = phase - std::floor(phase);
+	const float wrapped_phase = wrap_unit(phase);
 
-	size_t pos_smpl, phase_smpl;
-	get_sample_position(position, wrapped_phase, pos_smpl, phase_smpl);
-	float sample = 0;
 	if (interp_waves && interp_phase)
 	{
-		float pos_lerp = get_position_interpolation_factor(position);
-		float phase_lerp = get_phase_interpolation_factor(wrapped_phase);
-		float sample00 = read(pos_smpl, phase_smpl);
-		float sample01 = read(pos_smpl, phase_smpl + 1);
-		float sample10 = read(pos_smpl + 1, phase_smpl);
-		float sample11 = read(pos_smpl + 1, phase_smpl + 1);
-		float sample0 = lerp(sample00, sample01, phase_lerp);
-		float sample1 = lerp(sample10, sample11, phase_lerp);
-		sample = lerp(sample0, sample1, pos_lerp);
+		return sample_row(at, wrapped_phase);
 	}
-	else if (interp_waves)
+
+	const float scaled = wrapped_phase * width_float;
+	const uint32_t index =
+		std::min(static_cast<uint32_t>(static_cast<int>(scaled)), last_phase);
+	if (interp_waves)
 	{
-		float pos_lerp = get_position_interpolation_factor(position);
-		float sample00 = read(pos_smpl, phase_smpl);
-		float sample10 = read(pos_smpl + 1, phase_smpl);
-		sample = lerp(sample00, sample10, pos_lerp);
+		return lerp(at.lower[index], at.upper[index], at.fraction);
 	}
-	else if (interp_phase)
+	if (interp_phase)
 	{
-		float phase_lerp = get_phase_interpolation_factor(wrapped_phase);
-		float sample00 = read(pos_smpl, phase_smpl);
-		float sample01 = read(pos_smpl, phase_smpl + 1);
-		sample = lerp(sample00, sample01, phase_lerp);
+		return lerp(at.lower[index],
+					at.lower[index + 1],
+					scaled - static_cast<float>(index));
 	}
-	else
-	{
-		sample = read(pos_smpl, phase_smpl);
-	}
-	return sample;
+	return at.lower[index];
 }
 
 void Wavetable::get_size(size_t& w, size_t& h) const
@@ -76,39 +85,25 @@ void Wavetable::update(uint32_t w, uint32_t h, std::vector<float>&& d)
 {
 	width = w;
 	height = h;
-	data = std::move(d);
-}
+	stride = static_cast<size_t>(w) + 1;
+	width_float = static_cast<float>(w);
+	last_phase = w > 0 ? w - 1 : 0;
 
-void Wavetable::get_sample_position(const float position,
-									const float phase,
-									size_t& pos_smpl,
-									size_t& phase_smpl) const
-{
-	phase_smpl = (size_t) (phase * width) % width;
-	pos_smpl = (size_t) (position * (height - 1));
-}
+	if (w == 0 || h == 0 || d.size() < static_cast<size_t>(w) * h)
+	{
+		data.clear();
+		return;
+	}
 
-float Wavetable::get_position_interpolation_factor(const float position) const
-{
-	float whole;
-	return std::modf(position * (height - 1), &whole);
-}
-
-float Wavetable::get_phase_interpolation_factor(const float phase) const
-{
-	float whole;
-	return std::modf(phase * width, &whole);
-}
-
-float Wavetable::read(const size_t position, const size_t phase) const
-{
-	size_t wrapped_phase = phase % width;
-	size_t pos = std::min(position, height - 1);
-	size_t index = pos * width + wrapped_phase;
-	return data[index];
+	data.resize(stride * h);
+	for (size_t y = 0; y < h; y++)
+	{
+		const float* const source = d.data() + y * w;
+		float* const target = data.data() + y * stride;
+		std::copy(source, source + w, target);
+		target[w] = source[0];
+	}
 }
 
 
 } // namespace fmpire
-
-

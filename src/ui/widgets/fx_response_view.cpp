@@ -492,7 +492,7 @@ void FxResponseView::onDisplay()
 					 0,
 					 getWidth(),
 					 getHeight(),
-					 theme->corner_radius,
+					 corner_radius(),
 					 0);
 
 	if (!bound || !model.has_slot(slot_id)
@@ -516,7 +516,7 @@ void FxResponseView::onDisplay()
 	{
 		const float x = area.x_of(frequency);
 		Line<float>(x, area.top, x, area.bottom)
-			.draw(context, theme->line_very_thin);
+			.draw(context, line_very_thin());
 	}
 	for (float db = area.db_min; db <= area.db_max; db += area.db_step)
 	{
@@ -530,7 +530,7 @@ void FxResponseView::onDisplay()
 			theme->background.setFor(context);
 		}
 		Line<float>(area.left, y, area.right, y)
-			.draw(context, theme->line_very_thin);
+			.draw(context, line_very_thin());
 	}
 
 	Color(255, 255, 255).setFor(context);
@@ -597,7 +597,7 @@ void FxResponseView::onDisplay()
 				area.left + position * (area.right - area.left),
 				area.y_of(static_cast<float>(20.0 * std::log10(gain))));
 		}
-		draw_line_string(context, line, theme->line_thin);
+		draw_line_string(context, line, line_thin());
 	};
 
 	// a bypassed effect is drawn dimmed
@@ -636,7 +636,7 @@ void FxResponseView::onDisplay()
 						 2.0f * radius,
 						 2.0f * radius,
 						 radius,
-						 theme->line_very_thin * 1.5f);
+						 line_very_thin() * 1.5f);
 
 		(active ? Color(0, 0, 0) : Color(255, 255, 255)).setFor(context);
 		draw_text_clipped(context,
@@ -658,8 +658,8 @@ void FxResponseView::onDisplay()
 					 0,
 					 getWidth(),
 					 getHeight(),
-					 theme->corner_radius,
-					 theme->line_very_thin);
+					 corner_radius(),
+					 line_very_thin());
 }
 
 } // namespace fmpire

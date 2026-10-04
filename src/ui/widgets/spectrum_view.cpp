@@ -68,19 +68,19 @@ void SpectrumView::onDisplay()
 					 0,
 					 getWidth(),
 					 getHeight(),
-					 theme->corner_radius,
-					 theme->line_very_thin);
+					 corner_radius(),
+					 line_very_thin());
 
 	clip_rounded_box(context,
 					 0,
 					 0,
 					 getWidth(),
 					 getHeight(),
-					 theme->corner_radius,
+					 corner_radius(),
 					 0);
 
 	Line<float> line(0, getHeight() * 0.5, getWidth(), getHeight() * 0.5);
-	line.draw(context, theme->line_very_thin);
+	line.draw(context, line_very_thin());
 
 	uint32_t box_count = std::min<uint32_t>(amplitude.size(), 128);
 	float box_width = (float) getWidth() / box_count;

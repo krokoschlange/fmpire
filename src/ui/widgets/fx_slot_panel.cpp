@@ -485,15 +485,16 @@ void FxSlotPanel::onDisplay()
 						 0,
 						 getWidth(),
 						 getHeight(),
-						 theme->corner_radius);
+						 corner_radius(),
+						 line_very_thin());
 		theme->background.setFor(context);
 		draw_rounded_box(context,
 						 0,
 						 0,
 						 getWidth(),
 						 getHeight(),
-						 theme->corner_radius,
-						 theme->line_very_thin);
+						 corner_radius(),
+						 line_very_thin());
 		return;
 	}
 
@@ -507,7 +508,8 @@ void FxSlotPanel::onDisplay()
 						 0,
 						 getWidth(),
 						 getHeight(),
-						 theme->corner_radius);
+						 corner_radius(),
+						 line_very_thin());
 	}
 
 	theme->background.setFor(context);
@@ -516,8 +518,8 @@ void FxSlotPanel::onDisplay()
 					 0,
 					 getWidth(),
 					 getHeight(),
-					 theme->corner_radius,
-					 theme->line_very_thin);
+					 corner_radius(),
+					 line_very_thin());
 
 	// the grip: three bars
 	(dragging ? theme->highlight : theme->foreground).setFor(context);
@@ -525,7 +527,7 @@ void FxSlotPanel::onDisplay()
 	{
 		const float y = (header_height * 0.5f + offset) * scale;
 		Line<float>(margin * 2 * scale, y, (grip_width - margin) * scale, y)
-			.draw(context, theme->line_thin);
+			.draw(context, line_thin());
 	}
 	if (dragging)
 	{
@@ -534,8 +536,8 @@ void FxSlotPanel::onDisplay()
 						 0,
 						 getWidth(),
 						 getHeight(),
-						 theme->corner_radius,
-						 theme->line_thin);
+						 corner_radius(),
+						 line_thin());
 	}
 
 	Color(255, 255, 255).setFor(context);
@@ -607,10 +609,10 @@ float FxSlotPanel::body_top() const
 void FxSlotPanel::layout_children()
 {
 	const float scale = window->get_ui_scale();
-	const int pad = static_cast<int>(margin * scale);
-	const int button_w = static_cast<int>(button_width * scale);
-	const int header_h = static_cast<int>(header_height * scale);
-	const int cell = static_cast<int>(knob_size * scale);
+	const int pad = ipx(margin);
+	const int button_w = ipx(button_width);
+	const int header_h = ipx(header_height);
+	const int cell = ipx(knob_size);
 	// the columns share the width of the panel, the rows have a fixed height
 	const int cell_w = std::max(1,
 								(static_cast<int>(getWidth()) - 2 * pad)

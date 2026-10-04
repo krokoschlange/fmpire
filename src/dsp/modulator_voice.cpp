@@ -1,6 +1,7 @@
 #include "modulator_voice.h"
 
 #include "curve.h"
+#include "utils.h"
 
 #include <algorithm>
 #include <cmath>
@@ -29,7 +30,11 @@ ModulatorVoice::ModulatorVoice() :
 	gain(0.0f),
 	release_offset(0.0f),
 	amount_offset(0.0f),
-	speed_offset(0.0f)
+	speed_offset(0.0f),
+	step_valid(false),
+	cached_speed_offset(0.0f),
+	cached_length(1.0f),
+	cached_step(0.0f)
 {
 }
 
@@ -42,6 +47,7 @@ void ModulatorVoice::init(const Modulator& mod, const float rate)
 	position = 0.0f;
 	released = false;
 	release_offset = 0.0f;
+	step_valid = false;
 	clear_modulation();
 
 	gain = mod.get_amount();
@@ -61,24 +67,30 @@ void ModulatorVoice::process(const Modulator& mod,
 	if (mod.get_mode() != LfoMode::NOTE)
 	{
 		position = static_cast<float>(clock_phase);
-		float phase = position + mod.get_phase_offset();
-		phase -= std::floor(phase);
-		value = Curve::lookup(table, phase);
+		value =
+			Curve::lookup(table, wrap_unit(position + mod.get_phase_offset()));
 		return;
 	}
 
-	const float speed = std::exp2(std::clamp(speed_offset, -1.0f, 1.0f)
-								  * speed_modulation_octaves);
-	const float step = speed / (mod.get_length_seconds(bpm) * samplerate);
+	const float length = mod.get_length_seconds(bpm);
+	if (!step_valid || speed_offset != cached_speed_offset
+		|| length != cached_length)
+	{
+		const float speed = std::exp2(std::clamp(speed_offset, -1.0f, 1.0f)
+									  * speed_modulation_octaves);
+		cached_step = speed / (length * samplerate);
+		cached_speed_offset = speed_offset;
+		cached_length = length;
+		step_valid = true;
+	}
+	const float step = cached_step;
 
 	if (mod.get_type() == Modulator::Type::LFO)
 	{
-		float phase = position + mod.get_phase_offset();
-		phase -= std::floor(phase);
-		value = Curve::lookup(table, phase);
+		value =
+			Curve::lookup(table, wrap_unit(position + mod.get_phase_offset()));
 
-		position += step;
-		position -= std::floor(position);
+		position = wrap_unit(position + step);
 		return;
 	}
 

@@ -20,8 +20,8 @@ void Border::onDisplay()
 
 	const GraphicsContext& context = getGraphicsContext();
 	theme->background.setFor(context);
-	float line_width = theme->line_very_thin;
-	float radius = theme->corner_radius;
+	float line_width = line_very_thin();
+	float radius = corner_radius();
 	draw_rounded_box(context,
 					 0,
 					 0,

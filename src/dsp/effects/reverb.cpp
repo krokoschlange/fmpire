@@ -1,6 +1,7 @@
 #include "reverb.h"
 
 #include "dsp_utils.h"
+#include "utils.h"
 
 #include <algorithm>
 #include <array>
@@ -165,13 +166,11 @@ public:
 			for (size_t line = 0; line < line_count; line++)
 			{
 				lfo_phase[line] += lfo_increment[line];
-				lfo_phase[line] -= std::floor(lfo_phase[line]);
+				lfo_phase[line] = wrap_unit(lfo_phase[line]);
 
 				const float length =
 					line_lengths[line] * size_factor * rate_scale
-					+ modulation_depth
-						  * std::sin(2.0f * std::numbers::pi_v<float>
-									 * lfo_phase[line]);
+					+ modulation_depth * sin_turns(lfo_phase[line]);
 				outputs[line] = lines[line].read(std::max(length, 1.0f));
 
 				damping_state[line] +=

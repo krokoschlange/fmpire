@@ -40,7 +40,6 @@ private:
 	size_t hover_point;
 	size_t hover_handle;
 
-	float ui_scale() const;
 	float padding() const;
 	float point_radius() const;
 	float handle_radius() const;

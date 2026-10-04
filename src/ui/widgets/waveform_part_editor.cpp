@@ -11,11 +11,11 @@ namespace fmpire
 WaveformPartEditor::WaveformPartEditor(Widget* parent) :
 	GridContainer(parent)
 {
-	add_row(3, 0, 3, 0, 0);
-	add_row(2, 0, 0, 0, 0);
-	add_row(2, 0, 0, 0, 0);
+	add_row(3, 0, 3);
+	add_row(2, 0, 0);
+	add_row(2, 0, 0);
 
-	add_column(1, 0, 0, 0, 0);
+	add_column(1, 0, 0);
 
 	type_selector = new Selector(this);
 	type_selector->add_option("SMPL");

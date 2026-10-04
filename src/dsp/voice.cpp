@@ -3,6 +3,7 @@
 #include "modulator.h"
 #include "oscillator.h"
 
+#include "dsp_utils.h"
 #include "utils.h"
 
 #include <algorithm>
@@ -19,6 +20,16 @@ OscillatorVoice::OscillatorVoice() :
 	last_unison_size(0),
 	last_sample(0.0f),
 	reference_index(0),
+	inv_samplerate(1.0f / 44100.0f),
+	row_valid(false),
+	cached_row_position(0.0f),
+	pan_valid(false),
+	cached_spread(0.0f),
+	ratio_valid(false),
+	cached_unison_detune(0.0f),
+	detune_valid(false),
+	cached_detune(0.0f),
+	detune_factor(1.0f),
 	base_frequency(440.0f),
 	pitch_factor(1.0f),
 	volume(0.0f),
@@ -34,6 +45,9 @@ OscillatorVoice::OscillatorVoice() :
 	unison_phases.fill(0.0f);
 	unison_detunes.fill(0.0f);
 	unison_pans.fill(0.5f);
+	pan_left.fill(0.0f);
+	pan_right.fill(0.0f);
+	unison_ratio.fill(1.0f);
 	mod_offsets.fill(0.0f);
 }
 
@@ -46,6 +60,10 @@ void OscillatorVoice::init(std::default_random_engine& rand,
 						   const float rate)
 {
 	samplerate = rate;
+	inv_samplerate = 1.0f / rate;
+	pan_valid = false;
+	ratio_valid = false;
+	detune_valid = false;
 
 	std::uniform_real_distribution<float> dist(0.0f, 1.0f);
 	float r = dist(rand);
@@ -120,6 +138,8 @@ void OscillatorVoice::calculate_unison_parameters()
 		}
 	}
 	last_unison_size = oscillator->params.unison_size;
+	pan_valid = false;
+	ratio_valid = false;
 }
 
 namespace
@@ -212,6 +232,29 @@ OscillatorVoice::CrossModulation OscillatorVoice::calculate_cross_modulation(
 	return cross;
 }
 
+namespace
+{
+// sin(x * pi / 2) for x in [0, 1] (error below 1e-7), for the pan gains
+inline float quarter_sine(const float x)
+{
+	const float angle = x * static_cast<float>(M_PI_2);
+	const float squared = angle * angle;
+	return angle
+		 * (1.0f
+			+ squared
+				  * (-1.0f / 6.0f
+					 + squared
+						   * (1.0f / 120.0f
+							  + squared
+									* (-1.0f / 5040.0f
+									   + squared
+											 * (1.0f / 362880.0f
+												+ squared
+													  * (-1.0f
+														 / 39916800.0f))))));
+}
+} // namespace
+
 void OscillatorVoice::run_one_sample(float& left,
 									 float& right,
 									 const CrossModulation& cross)
@@ -233,14 +276,82 @@ void OscillatorVoice::run_one_sample(float& left,
 	const float unison_spread_now =
 		modulated(unison_spread, TargetType::OSC_UNISON_SPREAD);
 
-	for (size_t unison_voice = 0; unison_voice < oscillator->params.unison_size;
-		 unison_voice++)
+	const size_t unison_size = std::min<size_t>(oscillator->params.unison_size,
+												FMPIRE_MAX_UNISON_AMOUNT);
+
+	if (!pan_valid || unison_spread_now != cached_spread)
 	{
-		float smpl = oscillator->params.noise
-					   ? noise_colors[unison_voice].next(oscillator->params.noise_type,
-														 noise_source)
-					   : oscillator->sample(unison_phases[unison_voice] + cross.phase,
-											wavetable_position_now);
+		for (size_t unison_voice = 0; unison_voice < unison_size;
+			 unison_voice++)
+		{
+			const float unison_pan =
+				lerp(0.5f, unison_pans[unison_voice], unison_spread_now);
+			pan_left[unison_voice] = quarter_sine(1.0f - unison_pan);
+			pan_right[unison_voice] = quarter_sine(unison_pan);
+		}
+		cached_spread = unison_spread_now;
+		pan_valid = true;
+	}
+	if (!ratio_valid || unison_detune_now != cached_unison_detune)
+	{
+		for (size_t unison_voice = 0; unison_voice < unison_size;
+			 unison_voice++)
+		{
+			unison_ratio[unison_voice] = exp2_fast(unison_detunes[unison_voice]
+												   * unison_detune_now / 12.0f);
+		}
+		cached_unison_detune = unison_detune_now;
+		ratio_valid = true;
+	}
+	if (!detune_valid || detune_now != cached_detune)
+	{
+		detune_factor =
+			exp2_fast(-2.0f + 4.0f * detune_now + (float) note_shift / 12.0f);
+		cached_detune = detune_now;
+		detune_valid = true;
+	}
+
+	// the same for all unison voices
+	const float frequency = base_frequency * pitch_factor * detune_factor
+						  * cross.frequency * inv_samplerate;
+	const float left_gain =
+		volume_now * (pan_now < 0.5f ? 1.0f : (1.0f - pan_now) * 2.0f);
+	const float right_gain =
+		volume_now * (pan_now < 0.5f ? pan_now * 2.0f : 1.0f);
+
+	const Wavetable* const table = oscillator->wavetable.get();
+	Wavetable::Row row;
+	if (table && !oscillator->params.noise)
+	{
+		if (!row_valid || wavetable_position_now != cached_row_position)
+		{
+			cached_row = table->row(wavetable_position_now);
+			cached_row_position = wavetable_position_now;
+			row_valid = true;
+		}
+		row = cached_row;
+	}
+
+	float left_sum = 0.0f;
+	float right_sum = 0.0f;
+	for (size_t unison_voice = 0; unison_voice < unison_size; unison_voice++)
+	{
+		float& phase = unison_phases[unison_voice];
+
+		float smpl = 0.0f;
+		if (oscillator->params.noise)
+		{
+			smpl =
+				noise_colors[unison_voice].next(oscillator->params.noise_type,
+												noise_source);
+		}
+		else if (row)
+		{
+			// phase modulation goes below 0 and above 1
+			smpl = table->sample_row(
+				row,
+				cross.phase != 0.0f ? wrap_unit(phase + cross.phase) : phase);
+		}
 
 		// AM and RM; what other oscillators get to modulate with
 		smpl *= cross.gain;
@@ -249,36 +360,17 @@ void OscillatorVoice::run_one_sample(float& left,
 			last_sample = smpl;
 		}
 
-		smpl *= volume_now;
+		left_sum += smpl * pan_left[unison_voice];
+		right_sum += smpl * pan_right[unison_voice];
 
-		float unison_pan = unison_pans[unison_voice];
-		unison_pan = lerp(0.5f, unison_pan, unison_spread_now);
-		float left_panned = smpl * cosf(unison_pan * M_PI_2);
-		float right_panned = smpl * sinf(unison_pan * M_PI_2);
-
-		if (pan_now < 0.5)
+		phase += frequency * unison_ratio[unison_voice];
+		if (phase >= 1.0f || phase < 0.0f)
 		{
-			right_panned *= pan_now * 2.0f;
+			phase = wrap_unit(phase);
 		}
-		else
-		{
-			left_panned *= (1.0f - pan_now) * 2.0f;
-		}
-		left += left_panned;
-		right += right_panned;
-
-		float uni_det = unison_detunes[unison_voice];
-		uni_det *= unison_detune_now / 12.0f;
-
-		float detune_shift =
-			-2.0f + 4.0f * detune_now + uni_det + (float) note_shift / 12.0f;
-		float detune_factor = std::exp2f(detune_shift);
-		float freq =
-			base_frequency * pitch_factor * detune_factor * cross.frequency;
-		float& phase = unison_phases[unison_voice];
-		phase += freq / samplerate;
-		phase -= std::floor(phase);
 	}
+	left += left_sum * left_gain;
+	right += right_sum * right_gain;
 }
 
 void OscillatorVoice::refresh_base_values()
@@ -287,6 +379,10 @@ void OscillatorVoice::refresh_base_values()
 	wavetable_position = oscillator->params.wavetable_position;
 	detune = oscillator->params.detune;
 	pan = oscillator->params.pan;
+	if (note_shift != oscillator->params.note_shift)
+	{
+		detune_valid = false;
+	}
 	note_shift = oscillator->params.note_shift;
 	unison_detune = oscillator->params.unison_detune;
 	unison_spread = oscillator->params.unison_spread;

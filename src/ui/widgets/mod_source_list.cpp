@@ -104,7 +104,7 @@ ModSourceList::~ModSourceList() noexcept
 float ModSourceList::get_content_height() const
 {
 	// rows are rebuilt on every model change, which happens before layout
-	return grid_height() + rows.size() * row_height;
+	return grid_height() + rows.size() * row_height();
 }
 
 void ModSourceList::on_modulation_changed()
@@ -203,8 +203,8 @@ float ModSourceList::tile_width() const
 
 float ModSourceList::grid_height() const
 {
-	return macro_grid_rows * macro_tile_height
-		 + midi_grid_rows * midi_tile_height;
+	return macro_grid_rows * px(macro_tile_height)
+		 + midi_grid_rows * px(midi_tile_height);
 }
 
 Rectangle<double> ModSourceList::tile_rect(const size_t tile) const
@@ -213,44 +213,44 @@ Rectangle<double> ModSourceList::tile_rect(const size_t tile) const
 	if (tile < FMPIRE_MACRO_COUNT)
 	{
 		return Rectangle<double>((tile % grid_columns) * width,
-								 (tile / grid_columns) * macro_tile_height,
+								 (tile / grid_columns) * px(macro_tile_height),
 								 width,
-								 macro_tile_height);
+								 px(macro_tile_height));
 	}
 
 	const size_t index = tile - FMPIRE_MACRO_COUNT;
 	return Rectangle<double>(
 		(index % grid_columns) * width,
-		macro_grid_rows * macro_tile_height
-			+ (index / grid_columns) * midi_tile_height,
+		macro_grid_rows * px(macro_tile_height)
+			+ (index / grid_columns) * px(midi_tile_height),
 		width,
-		midi_tile_height);
+		px(midi_tile_height));
 }
 
 Rectangle<double> ModSourceList::tile_toggle_rect(const size_t tile) const
 {
 	const Rectangle<double> rect = tile_rect(tile);
 	const float height =
-		tile < FMPIRE_MACRO_COUNT ? macro_caption_height : rect.getHeight();
-	return Rectangle<double>(rect.getX() + tile_margin,
-							 rect.getY() + tile_margin,
-							 rect.getWidth() - 2 * tile_margin,
-							 height - tile_margin);
+		tile < FMPIRE_MACRO_COUNT ? px(macro_caption_height) : rect.getHeight();
+	return Rectangle<double>(rect.getX() + px(tile_margin),
+							 rect.getY() + px(tile_margin),
+							 rect.getWidth() - 2 * px(tile_margin),
+							 height - px(tile_margin));
 }
 
 Rectangle<double> ModSourceList::tile_knob_rect(const size_t tile) const
 {
 	const Rectangle<double> rect = tile_rect(tile);
-	return Rectangle<double>(rect.getX() + tile_margin,
-							 rect.getY() + macro_caption_height,
-							 rect.getWidth() - 2 * tile_margin,
-							 rect.getHeight() - macro_caption_height
-								 - tile_margin);
+	return Rectangle<double>(rect.getX() + px(tile_margin),
+							 rect.getY() + px(macro_caption_height),
+							 rect.getWidth() - 2 * px(tile_margin),
+							 rect.getHeight() - px(macro_caption_height)
+								 - px(tile_margin));
 }
 
 float ModSourceList::toggle_left() const
 {
-	return getWidth() - toggle_width - toggle_margin;
+	return getWidth() - px(toggle_width) - px(toggle_margin);
 }
 
 int ModSourceList::tile_at(const Point<double>& pos) const
@@ -273,7 +273,7 @@ int ModSourceList::row_at(const Point<double>& pos) const
 		return -1;
 	}
 
-	const size_t index = static_cast<size_t>(y / row_height);
+	const size_t index = static_cast<size_t>(y / row_height());
 	return index < rows.size() ? static_cast<int>(index) : -1;
 }
 
@@ -311,12 +311,12 @@ void ModSourceList::draw_tile(const GraphicsContext& context,
 	const Rectangle<double> box = tile_rect(tile);
 	theme->background.setFor(context);
 	draw_rounded_box(context,
-					 box.getX() + tile_margin,
-					 box.getY() + tile_margin,
-					 box.getWidth() - 2 * tile_margin,
-					 box.getHeight() - 2 * tile_margin,
-					 theme->corner_radius,
-					 1);
+					 box.getX() + px(tile_margin),
+					 box.getY() + px(tile_margin),
+					 box.getWidth() - 2 * px(tile_margin),
+					 box.getHeight() - 2 * px(tile_margin),
+					 corner_radius(),
+					 line_very_thin());
 
 	// macros arm through their caption, the knob below is the value
 	const Rectangle<double> toggle = tile_toggle_rect(tile);
@@ -328,8 +328,8 @@ void ModSourceList::draw_tile(const GraphicsContext& context,
 						 toggle.getY(),
 						 toggle.getWidth(),
 						 toggle.getHeight(),
-						 theme->corner_radius,
-						 1);
+						 corner_radius(),
+						 line_very_thin());
 	}
 
 	Color(255, 255, 255).setFor(context);
@@ -355,7 +355,7 @@ void ModSourceList::draw_row(const GraphicsContext& context,
 {
 	const Row& row = rows[index];
 	const float width = getWidth();
-	const float top = grid_height() + index * row_height;
+	const float top = grid_height() + index * row_height();
 	const bool is_modulator = row.source.type == SourceType::MODULATOR;
 	const bool is_selected = is_modulator && row.source.index == selected;
 	const bool is_armed = armed.type != SourceType::NONE && armed == row.source;
@@ -376,9 +376,9 @@ void ModSourceList::draw_row(const GraphicsContext& context,
 						 0,
 						 top,
 						 width,
-						 row_height,
-						 theme->corner_radius,
-						 theme->line_thin,
+						 row_height(),
+						 corner_radius(),
+						 line_thin(),
 						 corners);
 		theme->highlight.setFor(context);
 	}
@@ -390,16 +390,16 @@ void ModSourceList::draw_row(const GraphicsContext& context,
 					 0,
 					 top,
 					 width,
-					 row_height,
-					 theme->corner_radius,
-					 is_selected ? theme->line_thin : 1,
+					 row_height(),
+					 corner_radius(),
+					 is_selected ? line_thin() : line_very_thin(),
 					 corners);
 
 	if (is_modulator)
 	{
 		const float thumbnail_left = width * 0.4f;
 		const float thumbnail_width =
-			std::max(toggle_left() - 8.0f, thumbnail_left + 2.0f)
+			std::max(toggle_left() - px(8), thumbnail_left + px(2))
 			- thumbnail_left;
 		const Curve& curve = model.get_modulator(row.source.index).curve;
 		const size_t sample_count =
@@ -409,10 +409,10 @@ void ModSourceList::draw_row(const GraphicsContext& context,
 		{
 			const float pos = (float) i / (sample_count - 1);
 			line[i].setX(thumbnail_left + pos * thumbnail_width);
-			line[i].setY(top + row_height * (0.85f - 0.7f * curve.sample(pos)));
+			line[i].setY(top + row_height() * (0.85f - 0.7f * curve.sample(pos)));
 		}
 		theme->highlight.setFor(context);
-		draw_line_string(context, line, 1);
+		draw_line_string(context, line, px(1));
 	}
 
 	Color(255, 255, 255).setFor(context);
@@ -423,26 +423,26 @@ void ModSourceList::draw_row(const GraphicsContext& context,
 					  theme->font.c_str(),
 					  row_label_size,
 					  Anchor::LEFT_CENTER,
-					  6,
-					  top + row_height * 0.5f,
+					  px(6),
+					  top + row_height() * 0.5f,
 					  0,
 					  top,
 					  toggle_left(),
-					  row_height);
+					  row_height());
 
 	// program toggle
-	const float toggle_top = top + row_height * 0.2f;
-	const float toggle_height = row_height * 0.6f;
+	const float toggle_top = top + row_height() * 0.2f;
+	const float toggle_height = row_height() * 0.6f;
 	if (is_armed)
 	{
 		set_armed_color(context, theme);
 		fill_rounded_box(context,
 						 toggle_left(),
 						 toggle_top,
-						 toggle_width,
+						 px(toggle_width),
 						 toggle_height,
-						 theme->corner_radius,
-						 1);
+						 corner_radius(),
+						 line_very_thin());
 	}
 	else
 	{
@@ -450,10 +450,10 @@ void ModSourceList::draw_row(const GraphicsContext& context,
 		draw_rounded_box(context,
 						 toggle_left(),
 						 toggle_top,
-						 toggle_width,
+						 px(toggle_width),
 						 toggle_height,
-						 theme->corner_radius,
-						 1);
+						 corner_radius(),
+						 line_very_thin());
 	}
 	Color(255, 255, 255).setFor(context);
 	const float toggle_text_size =
@@ -463,11 +463,11 @@ void ModSourceList::draw_row(const GraphicsContext& context,
 					  theme->font.c_str(),
 					  toggle_text_size,
 					  Anchor::CENTER,
-					  toggle_left() + toggle_width * 0.5f,
+					  toggle_left() + px(toggle_width) * 0.5f,
 					  toggle_top + toggle_height * 0.5f,
 					  toggle_left(),
 					  toggle_top,
-					  toggle_width,
+					  px(toggle_width),
 					  toggle_height);
 }
 

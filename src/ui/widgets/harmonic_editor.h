@@ -34,7 +34,8 @@ public:
 
 	void set_callback(Callback* const cb) { callback = cb; }
 
-	static constexpr float box_width = 20.0f;
+	// the width of one harmonic
+	float get_box_width() const { return px(20); }
 
 protected:
 	virtual void onDisplay() override;

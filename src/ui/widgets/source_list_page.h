@@ -28,6 +28,10 @@ public:
 	// must be a child of this page.
 	void set_body(FMpireWidget* const new_body);
 
+protected:
+	// the height of the list depends on the UI scale
+	void onResize(const ResizeEvent& event) override;
+
 private:
 	ModulationModel& model;
 

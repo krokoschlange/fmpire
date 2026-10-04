@@ -30,27 +30,27 @@ WavetableEditor::WavetableEditor(Widget* parent, StateManager& state_mgr) :
 {
 	state_manager.set_wavetable_editor(this);
 
-	add_row(2, 0, 0, 0, 0);
-	add_row(1, 0, 0, 0, 0);
-	add_row(1, 0, 0, 0, 0);
-	add_row(2, 0, 0, 0, 0);
-	add_row(12, 0, 0, 0, 0);
-	add_row(1, 0, 0, 36, 0); // grid-config toolbar, between canvas and harmonic editor
-	add_row(8, 0, 0, 0, 0);
-	add_row(2, 0, 0, 0, 0);
+	add_row(2, 0, 0);
+	add_row(1, 0, 0);
+	add_row(1, 0, 0);
+	add_row(2, 0, 0);
+	add_row(12, 0, 0);
+	add_fixed_row(36, 0, 0); // grid-config toolbar, between canvas and harmonic editor
+	add_row(8, 0, 0);
+	add_row(2, 0, 0);
 
-	add_column(2, 0, 0, 0, 0);
-	add_column(2, 0, 0, 0, 0);
-	add_column(12, 0, 0, 0, 0);
-	add_column(4, 0, 0, 0, 0);
+	add_column(2, 0, 0);
+	add_column(2, 0, 0);
+	add_column(12, 0, 0);
+	add_column(4, 0, 0);
 
 	left_column = new GridContainer(this);
-	left_column->add_row(1, 0, 0, 0, 0);    // oscillator selector
-	left_column->add_row(5, 8, 0, 0, 0);   // tools panel
-	left_column->add_row(4, 8, 0, 0, 0); // part panel
-	left_column->add_row(6, 8, 0, 0, 0);   // bulk-ops panel
-	left_column->add_row(0, 8, 0, 0, 0);    // spacer
-	left_column->add_column(1, 0, 0, 0, 0);
+	left_column->add_row(1, 0, 0);    // oscillator selector
+	left_column->add_row(5, 8, 0);   // tools panel
+	left_column->add_row(4, 8, 0); // part panel
+	left_column->add_row(6, 8, 0);   // bulk-ops panel
+	left_column->add_row(0, 8, 0);    // spacer
+	left_column->add_column(1, 0, 0);
 	put(left_column, 0, 0, 8, 2);
 
 	oscillator_selector = new IntEditor(left_column);
@@ -64,13 +64,13 @@ WavetableEditor::WavetableEditor(Widget* parent, StateManager& state_mgr) :
 
 	tools_panel_border = new Border(left_column);
 	tools_panel_grid = new GridContainer(tools_panel_border);
-	tools_panel_grid->add_row(2, 0, 0, 0, 0);
-	tools_panel_grid->add_row(1, 0, 0, 0, 0);
-	tools_panel_grid->add_row(1, 0, 0, 0, 0);
-	tools_panel_grid->add_row(1, 0, 0, 0, 0);
-	tools_panel_grid->add_row(1, 0, 0, 0, 0);
-	tools_panel_grid->add_column(1, 0, 0, 0, 0);
-	tools_panel_grid->add_column(1, 0, 0, 0, 0);
+	tools_panel_grid->add_row(2, 0, 0);
+	tools_panel_grid->add_row(1, 0, 0);
+	tools_panel_grid->add_row(1, 0, 0);
+	tools_panel_grid->add_row(1, 0, 0);
+	tools_panel_grid->add_row(1, 0, 0);
+	tools_panel_grid->add_column(1, 0, 0);
+	tools_panel_grid->add_column(1, 0, 0);
 	left_column->put(tools_panel_border, 1, 0);
 
 	tool_selector = new Selector(tools_panel_grid);
@@ -113,9 +113,9 @@ WavetableEditor::WavetableEditor(Widget* parent, StateManager& state_mgr) :
 
 	part_panel_border = new Border(left_column);
 	part_panel_grid = new GridContainer(part_panel_border);
-	part_panel_grid->add_row(3, 2, 3, 0, 0);
-	part_panel_grid->add_row(7, 0, 2, 0, 0);
-	part_panel_grid->add_column(1, 2, 2, 0, 0);
+	part_panel_grid->add_row(3, 2, 3);
+	part_panel_grid->add_row(7, 0, 2);
+	part_panel_grid->add_column(1, 2, 2);
 	left_column->put(part_panel_border, 2, 0);
 
 	part_selector = new IntEditor(part_panel_grid);
@@ -158,9 +158,9 @@ WavetableEditor::WavetableEditor(Widget* parent, StateManager& state_mgr) :
 
 	grid_toolbar_border = new Border(this);
 	grid_toolbar_grid = new GridContainer(grid_toolbar_border);
-	grid_toolbar_grid->add_row(1, 0, 0, 0, 0);
-	grid_toolbar_grid->add_column(1, 0, 0, 0, 0);
-	grid_toolbar_grid->add_column(1, 0, 0, 0, 0);
+	grid_toolbar_grid->add_row(1, 0, 0);
+	grid_toolbar_grid->add_column(1, 0, 0);
+	grid_toolbar_grid->add_column(1, 0, 0);
 	put(grid_toolbar_border, 5, 2);
 
 	grid_x_editor = new IntEditor(grid_toolbar_grid);
@@ -837,7 +837,7 @@ void WavetableEditor::onDisplay()
 
 	uint32_t wt_width, wt_height;
 	wavetable->get_size(wt_width, wt_height);
-	waveform_scoll->set_scroll_area(0, 40 * wt_height);
+	waveform_scoll->set_scroll_area(0, waveform_selector->get_box_height() * wt_height);
 
 	uint32_t harmonic_count = 128;
 	if (waveform_editor->get_selected_part()
@@ -849,7 +849,7 @@ void WavetableEditor::onDisplay()
 				->get_harmonics()
 				.size();
 	}
-	harmonic_scroll->set_scroll_area(HarmonicEditor::box_width * harmonic_count,
+	harmonic_scroll->set_scroll_area(harmonic_editor->get_box_width() * harmonic_count,
 									 0);
 }
 

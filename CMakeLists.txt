@@ -31,7 +31,7 @@ endforeach()
 add_subdirectory(DPF)
 
 dpf_add_plugin(fmpire
-	TARGETS jack clap lv2 vst3
+	TARGETS jack clap lv2 vst2 vst3
 	UI_TYPE cairo
 	USE_FILE_BROWSER
 	FILES_DSP
@@ -104,7 +104,6 @@ dpf_add_plugin(fmpire
 		src/ui/widgets/oscillator_page.cpp
 		src/ui/widgets/oscillator_settings.cpp
 		src/ui/widgets/piano_keyboard.cpp
-		src/ui/widgets/relative_container.cpp
 		src/ui/widgets/scroll_container.cpp
 		src/ui/widgets/selector.cpp
 		src/ui/widgets/source_list_page.cpp

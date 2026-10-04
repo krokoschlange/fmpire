@@ -18,6 +18,22 @@ inline double lerp(const double a, const double b, const double t)
 	return a + (b - a) * t;
 }
 
+// Rounds towards negative infinity without a library call; fine for |x| below
+// 2^31 (what is not, comes out as some finite value and is only clamped later).
+inline float floor_fast(const float x)
+{
+	const float truncated = static_cast<float>(static_cast<int>(x));
+	return truncated > x ? truncated - 1.0f : truncated;
+}
+
+// x wrapped into [0, 1)
+inline float wrap_unit(const float x)
+{
+	const float wrapped = x - floor_fast(x);
+	// x - floor(x) rounds up to 1 for tiny negative x
+	return wrapped < 1.0f ? wrapped : 0.0f;
+}
+
 inline float wrap(const float max, const float value)
 {
 	return std::fmod(max + std::fmod(value, max), max);

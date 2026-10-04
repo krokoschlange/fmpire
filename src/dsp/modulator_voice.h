@@ -72,6 +72,13 @@ private:
 
 	float amount_offset;
 	float speed_offset;
+
+	// The step per sample of the playback, which only changes with the speed
+	// modulation and the length (not with every sample).
+	bool step_valid;
+	float cached_speed_offset;
+	float cached_length;
+	float cached_step;
 };
 
 // Where a route's source gets its value from: the global sources, the

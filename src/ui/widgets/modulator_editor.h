@@ -30,6 +30,10 @@ public:
 
 	virtual void on_grid_changed(const uint32_t x, const uint32_t y) override;
 
+protected:
+	// the height of the source list depends on the UI scale
+	void onResize(const ResizeEvent& event) override;
+
 private:
 	ModulationModel& model;
 

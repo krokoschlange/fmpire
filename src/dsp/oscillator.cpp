@@ -124,6 +124,8 @@ void OscillatorState::set_state(const std::string_view& key, std::string_view& s
 		decode_base64(state,
 					  reinterpret_cast<uint8_t*>(&params.unison_size),
 					  sizeof(params.unison_size));
+		params.unison_size =
+			std::min<uint32_t>(params.unison_size, FMPIRE_MAX_UNISON_AMOUNT);
 	}
 	else if (key == KEY_OSC_UNISON_DETUNE)
 	{

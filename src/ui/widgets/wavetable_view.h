@@ -3,7 +3,7 @@
 
 #include "button.h"
 #include "modulation_model.h"
-#include "relative_container.h"
+#include "grid_container.h"
 #include "selector.h"
 
 namespace fmpire
@@ -12,7 +12,7 @@ class StateManager;
 class Wavetable;
 
 class WavetableView :
-	public RelativeContainer,
+	public GridContainer,
 	public Button::Callback,
 	public ModulationModel::Listener
 {

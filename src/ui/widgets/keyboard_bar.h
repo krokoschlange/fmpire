@@ -3,13 +3,13 @@
 
 #include "int_editor.h"
 #include "piano_keyboard.h"
-#include "relative_container.h"
+#include "grid_container.h"
 
 namespace fmpire
 {
 
 // The strip at the bottom of the window: octave control and the keyboard.
-class KeyboardBar : public RelativeContainer, public IntEditor::Callback
+class KeyboardBar : public GridContainer, public IntEditor::Callback
 {
 public:
 	explicit KeyboardBar(Widget* parent);

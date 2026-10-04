@@ -39,7 +39,7 @@ void HarmonicEditor::onDisplay()
 
 	for (uint32_t i = 0; i < box_count; i++)
 	{
-		float x = i * box_width;
+		float x = i * get_box_width();
 		float amp = 0.0f;
 		float phase = 0.0f;
 		if (part != nullptr && i < part->get_harmonics().size())
@@ -53,28 +53,31 @@ void HarmonicEditor::onDisplay()
 		if (bar_h > 0.0f)
 		{
 			theme->foreground.setFor(context);
-			Rectangle<float> amp_rect(x + 2,
+			Rectangle<float> amp_rect(x + px(2),
 									  amp_h - bar_h,
-									  box_width - 4,
+									  get_box_width() - px(4),
 									  bar_h);
 			amp_rect.draw(context);
 		}
 
 		// Divider
-		Line<float> div(x, amp_h, x + box_width, amp_h);
+		Line<float> div(x, amp_h, x + get_box_width(), amp_h);
 		theme->background.setFor(context);
-		div.draw(context, theme->line_thin);
+		div.draw(context, line_thin());
 
 		// Phase dot
 		theme->foreground.setFor(context);
 		float phase_y = amp_h + phase_h * (1.0f - phase);
-		Rectangle<float> phase_dot(x + box_width * 0.5f - 2, phase_y - 2, 4, 4);
+		Rectangle<float> phase_dot(x + get_box_width() * 0.5f - px(2),
+								   phase_y - px(2),
+								   px(4),
+								   px(4));
 		phase_dot.draw(context);
 
 		// Divider between harmonics
 		Line<float> v_div(x, 0, x, h);
 		theme->background.setFor(context);
-		v_div.draw(context);
+		v_div.draw(context, px(1));
 
 		if (i % 8 == 0)
 		{
@@ -87,11 +90,11 @@ void HarmonicEditor::onDisplay()
 							  theme->font.c_str(),
 							  text_size,
 							  Anchor::CENTER,
-							  x + box_width * 0.5,
+							  x + get_box_width() * 0.5,
 							  amp_h * 0.1,
 							  x,
 							  0,
-							  box_width,
+							  get_box_width(),
 							  h);
 		}
 	}
@@ -99,7 +102,7 @@ void HarmonicEditor::onDisplay()
 
 void HarmonicEditor::apply_drag_position(const Point<double>& pos)
 {
-	int harmonic_idx = (int) (pos.getX() / box_width);
+	int harmonic_idx = (int) (pos.getX() / get_box_width());
 	if (harmonic_idx < 0 || harmonic_idx >= (int) part->get_harmonics().size())
 	{
 		return;
@@ -138,7 +141,7 @@ bool HarmonicEditor::onMouse(const MouseEvent& event)
 	}
 	if (event.button == 1 && event.press && contains_clipped(event.pos))
 	{
-		int harmonic_idx = (int) (event.pos.getX() / box_width);
+		int harmonic_idx = (int) (event.pos.getX() / get_box_width());
 		if (harmonic_idx < 0
 			|| harmonic_idx >= (int) part->get_harmonics().size())
 		{

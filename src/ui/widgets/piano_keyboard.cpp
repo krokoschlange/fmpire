@@ -189,8 +189,8 @@ void PianoKeyboard::onDisplay()
 
 	const GraphicsContext& context = getGraphicsContext();
 
-	const float line_width = theme->line_very_thin;
-	const float radius = theme->corner_radius;
+	const float line_width = line_very_thin();
+	const float radius = corner_radius();
 	const float white_width = white_key_width();
 	const float height = getHeight();
 
@@ -243,7 +243,7 @@ void PianoKeyboard::onDisplay()
 											   window->get_ui_scale()),
 							  Anchor::BOTTOM_CENTER,
 							  left + white_width / 2,
-							  height - line_width - 3,
+							  height - line_width - px(3),
 							  left,
 							  0,
 							  white_width,

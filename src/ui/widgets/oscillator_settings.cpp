@@ -29,16 +29,16 @@ OscillatorSettings::OscillatorSettings(Widget* parent,
 {
 	state_manager.add(this, index);
 
-	add_row(3, theme->line_thin, 0, 0, 40);
-	add_row(12, 0, 0, 0, 0);
-	add_row(4, 0, 0, 0, 0);
-	add_row(4, 0, 0, 0, 0);
-	add_row(4, 0, theme->line_thin, 0, 0);
+	add_row(3, theme->line_thin, 0);
+	add_row(12, 0, 0);
+	add_row(4, 0, 0);
+	add_row(4, 0, 0);
+	add_row(4, 0, theme->line_thin);
 
-	add_column(12, theme->line_thin, 0, 0, 0);
-	add_column(12, 0, 0, 0, 0);
-	add_column(12, 0, 0, 0, 0);
-	add_column(12, 0, theme->line_thin, 0, 0);
+	add_column(12, theme->line_thin, 0);
+	add_column(12, 0, 0);
+	add_column(12, 0, 0);
+	add_column(12, 0, theme->line_thin);
 
 	active_square = new AspectRatioContainer(this);
 	put(active_square, 0, 0);

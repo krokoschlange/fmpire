@@ -65,6 +65,9 @@ private:
 	float drag_mouse_start;
 	float drag_scroll_start;
 
+	// thickness of the scroll bars
+	float bar_thickness() const { return px(10); }
+
 	void update_child_position();
 };
 

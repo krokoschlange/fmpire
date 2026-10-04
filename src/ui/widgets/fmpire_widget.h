@@ -55,11 +55,27 @@ public:
 				? true
 				: clip_area.contains(x + getAbsoluteX(), y + getAbsoluteY());
 
-		return is_in_clip_area && contains(x, y);
+		// not contains(x, y): its template is only defined in DPF's SubWidget.cpp,
+		// and only the Point version is instantiated for double there (an
+		// optimized build can't link the other one)
+		return is_in_clip_area && contains(Point<T>(x, y));
 	}
 
 protected:
 	Theme* theme;
+
+	// Scaling: all sizes, paddings and line widths are written in design
+	// pixels (at the 1024x768 reference size, see FMpireWindow) and turned into
+	// actual pixels with the window's single scale factor, so they stay uniform
+	// in every direction however the window is resized.
+	float px(float design_px) const;
+	// px() rounded to whole pixels (never negative), for layout.
+	int ipx(float design_px) const;
+	// theme->line_* and theme->corner_radius, scaled
+	float line_very_thin() const;
+	float line_thin() const;
+	float line_thick() const;
+	float corner_radius() const;
 
 	void show_tooltip(const std::string& text,
 					  float x,

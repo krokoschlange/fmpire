@@ -34,19 +34,19 @@ void ScrollContainer::onDisplay()
 					 0,
 					 getWidth(),
 					 getHeight(),
-					 theme->corner_radius,
-					 theme->line_very_thin);
+					 corner_radius(),
+					 line_very_thin());
 
 	if (scroll_mode & VERTICAL)
 	{
-		float bar_width = std::min(getWidth() * 0.05f, 10.0f);
+		float bar_width = bar_thickness();
 
 		float bar_height = getHeight();
 		if (scroll_mode & HORIZONTAL)
 		{
 			bar_height =
 				std::max(0.0f,
-						 bar_height - std::min(getHeight() * 0.05f, 10.0f));
+						 bar_height - bar_thickness());
 		}
 
 		theme->background.setFor(context);
@@ -55,13 +55,13 @@ void ScrollContainer::onDisplay()
 						 0,
 						 bar_width,
 						 bar_height,
-						 theme->corner_radius,
-						 theme->line_very_thin);
+						 corner_radius(),
+						 line_very_thin());
 
 		if (scroll_height > bar_height)
 		{
 			float handle_height =
-				std::max(bar_height * (bar_height / scroll_height), 10.0f);
+				std::max(bar_height * (bar_height / scroll_height), px(10));
 			float handle_pos = (bar_height - handle_height) * vertical_scroll
 							 / (scroll_height - bar_height);
 
@@ -71,20 +71,20 @@ void ScrollContainer::onDisplay()
 							 handle_pos,
 							 bar_width,
 							 handle_height,
-							 theme->corner_radius,
-							 theme->line_thin);
+							 corner_radius(),
+							 line_thin());
 		}
 	}
 
 	if (scroll_mode & HORIZONTAL)
 	{
-		float bar_height = std::min(getWidth() * 0.05f, 10.0f);
+		float bar_height = bar_thickness();
 
 		float bar_width = getWidth();
 		if (scroll_mode & VERTICAL)
 		{
 			bar_width =
-				std::max(0.0f, bar_width - std::min(getWidth() * 0.05f, 10.0f));
+				std::max(0.0f, bar_width - bar_thickness());
 		}
 
 		theme->background.setFor(context);
@@ -93,13 +93,13 @@ void ScrollContainer::onDisplay()
 						 getHeight() - bar_height,
 						 bar_width,
 						 bar_height,
-						 theme->corner_radius,
-						 theme->line_very_thin);
+						 corner_radius(),
+						 line_very_thin());
 
 		if (scroll_width > bar_width)
 		{
 			float handle_width =
-				std::max(bar_width * (bar_width / scroll_width), 10.0f);
+				std::max(bar_width * (bar_width / scroll_width), px(10));
 			float handle_pos = (bar_width - handle_width) * horizontal_scroll
 							 / (scroll_width - bar_width);
 
@@ -109,8 +109,8 @@ void ScrollContainer::onDisplay()
 							 getHeight() - bar_height,
 							 handle_width,
 							 bar_height,
-							 theme->corner_radius,
-							 theme->line_thin);
+							 corner_radius(),
+							 line_thin());
 		}
 	}
 }
@@ -131,19 +131,19 @@ bool ScrollContainer::onMouse(const MouseEvent& event)
 	{
 		if (scroll_mode & VERTICAL)
 		{
-			float bar_width = std::min(getWidth() * 0.05f, 10.0f);
+			float bar_width = bar_thickness();
 			float bar_height = getHeight();
 			if (scroll_mode & HORIZONTAL)
 			{
 				bar_height =
 					std::max(0.0f,
-							 bar_height - std::min(getHeight() * 0.05f, 10.0f));
+							 bar_height - bar_thickness());
 			}
 
 			if (scroll_height > bar_height)
 			{
 				float handle_height =
-					std::max(bar_height * (bar_height / scroll_height), 10.0f);
+					std::max(bar_height * (bar_height / scroll_height), px(10));
 				float handle_pos = (bar_height - handle_height)
 								 * vertical_scroll
 								 / (scroll_height - bar_height);
@@ -163,20 +163,20 @@ bool ScrollContainer::onMouse(const MouseEvent& event)
 		}
 		if (scroll_mode & HORIZONTAL)
 		{
-			float bar_height = std::min(getWidth() * 0.05f, 10.0f);
+			float bar_height = bar_thickness();
 
 			float bar_width = getWidth();
 			if (scroll_mode & VERTICAL)
 			{
 				bar_width =
 					std::max(0.0f,
-							 bar_width - std::min(getWidth() * 0.05f, 10.0f));
+							 bar_width - bar_thickness());
 			}
 
 			if (scroll_width > bar_width)
 			{
 				float handle_width =
-					std::max(bar_width * (bar_width / scroll_width), 10.0f);
+					std::max(bar_width * (bar_width / scroll_width), px(10));
 				float handle_pos = (bar_width - handle_width)
 								 * horizontal_scroll
 								 / (scroll_width - bar_width);
@@ -215,13 +215,13 @@ bool ScrollContainer::onMotion(const MotionEvent& event)
 		{
 			bar_height =
 				std::max(0.0f,
-						 bar_height - std::min(getHeight() * 0.05f, 10.0f));
+						 bar_height - bar_thickness());
 		}
 
 		if (bar_height < scroll_height)
 		{
 			float handle_height =
-				std::max(bar_height * (bar_height / scroll_height), 10.0f);
+				std::max(bar_height * (bar_height / scroll_height), px(10));
 
 			float scroll_delta = mouse_delta / (bar_height - handle_height)
 							   * (scroll_height - bar_height);
@@ -238,19 +238,19 @@ bool ScrollContainer::onMotion(const MotionEvent& event)
 	{
 		float mouse_delta = event.pos.getX() - drag_mouse_start;
 
-		float bar_height = std::min(getWidth() * 0.05f, 10.0f);
+		float bar_height = bar_thickness();
 
 		float bar_width = getWidth();
 		if (scroll_mode & VERTICAL)
 		{
 			bar_width =
-				std::max(0.0f, bar_width - std::min(getWidth() * 0.05f, 10.0f));
+				std::max(0.0f, bar_width - bar_thickness());
 		}
 
 		if (bar_width < scroll_width)
 		{
 			float handle_width =
-				std::max(bar_width * (bar_width / scroll_width), 10.0f);
+				std::max(bar_width * (bar_width / scroll_width), px(10));
 
 			float scroll_delta = mouse_delta / (bar_width - handle_width)
 							   * (scroll_width - bar_width);
@@ -280,12 +280,12 @@ bool ScrollContainer::onScroll(const ScrollEvent& event)
 		{
 			bar_height =
 				std::max(0.0f,
-						 bar_height - std::min(getHeight() * 0.05f, 10.0f));
+						 bar_height - bar_thickness());
 		}
 
 		if (bar_height < scroll_height)
 		{
-			vertical_scroll -= event.delta.getY() * 30;
+			vertical_scroll -= event.delta.getY() * px(30);
 			vertical_scroll = std::min(std::max(vertical_scroll, 0.0f),
 									   scroll_height - bar_height);
 			update_child_position();
@@ -299,15 +299,15 @@ bool ScrollContainer::onScroll(const ScrollEvent& event)
 		if (scroll_mode & VERTICAL)
 		{
 			bar_width =
-				std::max(0.0f, bar_width - std::min(getWidth() * 0.05f, 10.0f));
+				std::max(0.0f, bar_width - bar_thickness());
 		}
 
 		if (bar_width < scroll_width)
 		{
-			horizontal_scroll -= event.delta.getX() * 30;
+			horizontal_scroll -= event.delta.getX() * px(30);
 			if ((scroll_mode & VERTICAL) == 0)
 			{
-				horizontal_scroll -= event.delta.getY() * 30;
+				horizontal_scroll -= event.delta.getY() * px(30);
 			}
 			horizontal_scroll = std::min(std::max(0.0f, horizontal_scroll),
 										 scroll_width - bar_width);
@@ -331,11 +331,11 @@ void ScrollContainer::update_child_position()
 
 	const float visible_height =
 		getHeight()
-		- ((scroll_mode & HORIZONTAL) ? std::min(getHeight() * 0.05f, 10.0f)
+		- ((scroll_mode & HORIZONTAL) ? bar_thickness()
 									  : 0.0f);
 	const float visible_width =
 		getWidth()
-		- ((scroll_mode & VERTICAL) ? std::min(getWidth() * 0.05f, 10.0f)
+		- ((scroll_mode & VERTICAL) ? bar_thickness()
 									: 0.0f);
 	vertical_scroll =
 		std::clamp(vertical_scroll,
@@ -357,7 +357,7 @@ void ScrollContainer::update_child_position()
 
 		if ((scroll_mode & HORIZONTAL) == 0)
 		{
-			child_width = getWidth() - std::min(getWidth() * 0.05f, 10.0f);
+			child_width = getWidth() - bar_thickness();
 		}
 	}
 
@@ -368,7 +368,7 @@ void ScrollContainer::update_child_position()
 
 		if ((scroll_mode & VERTICAL) == 0)
 		{
-			child_height = getHeight() - std::min(getHeight() * 0.05f, 10.0f);
+			child_height = getHeight() - bar_thickness();
 		}
 	}
 
@@ -381,7 +381,7 @@ void ScrollContainer::update_child_position()
 
 	if (scroll_mode & VERTICAL)
 	{
-		clip_width -= std::min(getWidth() * 0.05f, 10.0f);
+		clip_width -= bar_thickness();
 	}
 	else
 	{
@@ -390,7 +390,7 @@ void ScrollContainer::update_child_position()
 
 	if (scroll_mode & HORIZONTAL)
 	{
-		clip_height -= std::min(getHeight() * 0.05f, 10.0f);
+		clip_height -= bar_thickness();
 	}
 	else
 	{
@@ -406,7 +406,7 @@ void ScrollContainer::update_child_position()
 										  getAbsoluteY(),
 										  clip_width,
 										  clip_height),
-						 theme->corner_radius,
+						 corner_radius(),
 						 clip_corners);
 }
 

@@ -8,7 +8,6 @@
 #include "keyboard_bar.h"
 #include "modulation_matrix.h"
 #include "oscillator_page.h"
-#include "relative_container.h"
 #include "source_list_page.h"
 #include "tooltip.h"
 #include "wavetable_editor.h"
@@ -24,12 +23,19 @@ FMpireUI::FMpireUI() :
 	grid->setAbsolutePos(0, 0);
 	grid->setSize(100, 100);
 
-	grid->add_row(1, 0, 3, 0, 100);
-	grid->add_row(3, 0, 0, 0, 0);
-	grid->add_row(1, 3, 0, 0, 90);
-	grid->add_column(1, 0, 0, 0, 0);
+	grid->add_fixed_row(100, 0, 3);
+	grid->add_row(3, 0, 0);
+	grid->add_fixed_row(90, 3, 0);
+	grid->add_column(1, 0, 0);
 
-	top_bar = new RelativeContainer(grid);
+	// the tabs in the middle half, the global settings in the right quarter
+	top_bar = new GridContainer(grid);
+	top_bar->add_column(0.25f, 0, 0);
+	top_bar->add_column(0.5f, 0, 0);
+	top_bar->add_column(0.25f, 20, 10);
+	top_bar->add_fixed_row(5, 0, 0);
+	top_bar->add_row(1, 0, 0);
+	top_bar->add_fixed_row(5, 0, 0);
 	grid->put(top_bar, 0, 0);
 
 	tab_selector = new Selector(top_bar);
@@ -39,11 +45,11 @@ FMpireUI::FMpireUI() :
 	tab_selector->add_option("WT");
 	tab_selector->set_callback(this);
 	tab_selector->set_font_role(font_role::NAV);
-	top_bar->put(tab_selector, 0.25, 0, 0.5, 1);
+	top_bar->put(tab_selector, 0, 1, 3, 1);
 
 	// in the top bar, so it stays visible on every page
 	global_panel = new GlobalPanel(top_bar, state_manager);
-	top_bar->put(global_panel, 0.77, 0.05, 0.22, 0.9);
+	top_bar->put(global_panel, 1, 2);
 
 	oscillator_page = new OscillatorPage(grid, state_manager);
 	grid->put(oscillator_page, 1, 0);
@@ -165,10 +171,10 @@ bool FMpireUI::onMotion(const MotionEvent& event)
 
 void FMpireUI::onResize(const ResizeEvent& ev)
 {
-	constexpr float kDesignWidth = 1024.0f;
-	constexpr float kDesignHeight = 768.0f;
-	set_ui_scale(std::min(ev.size.getWidth() / kDesignWidth,
-						  ev.size.getHeight() / kDesignHeight));
+	// one scale for both directions, so that everything keeps its shape (and
+	// every padding stays the same on all sides) however the window is resized
+	set_ui_scale(std::min(ev.size.getWidth() / design_width,
+						  ev.size.getHeight() / design_height));
 
 	if (grid == nullptr)
 	{
