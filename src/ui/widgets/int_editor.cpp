@@ -15,13 +15,19 @@ namespace
 {
 // in design pixels, see FMpireWidget::px
 constexpr float LEFT_LABEL_PADDING = 5.0f;
-constexpr float BOX_INSET = 1.5f;
+constexpr float BOX_INSET = metric::CONTROL_INSET;
 // the space under the box that a label below takes
-constexpr float BELOW_LABEL_HEIGHT = 9.0f;
-constexpr float BELOW_LABEL_CENTER = 3.5f;
+constexpr float BELOW_LABEL_HEIGHT = 13.0f;
+constexpr float BELOW_LABEL_CENTER = 6.0f;
 constexpr float MAX_LABEL_PROPORTION = 0.9f;
 constexpr double DRAG_THRESHOLD = 3.0;
 constexpr size_t MAX_EDIT_DIGITS = 10;
+// value change per pixel dragged: at least MIN_DRAG_SPEED, growing with the
+// value so large ranges stay usable, but a limited range never takes less than
+// MIN_DRAG_RANGE pixels for that reason
+constexpr double MIN_DRAG_SPEED = 0.1;
+constexpr double RELATIVE_DRAG_SPEED = 0.01;
+constexpr double MIN_DRAG_RANGE = 200.0;
 } // namespace
 
 IntEditor::IntEditor(Widget* parent) :
@@ -34,7 +40,6 @@ IntEditor::IntEditor(Widget* parent) :
 	dragging(false),
 	drag_moved(false),
 	scroll_value(0),
-	scroll_speed(0.1),
 	hover_state(MouseState::NONE),
 	press_state(MouseState::NONE),
 	editing(false),
@@ -137,7 +142,8 @@ void IntEditor::update_left_label_metrics(const GraphicsContext& context)
 	const float max_label_width =
 		getWidth() * (fixed_width ? label_proportion : 0.5f);
 
-	left_label_size = scaled_font_size(font_role::LABEL, window->get_ui_scale());
+	left_label_size =
+		scaled_font_size(font_role::SMALL, window->get_ui_scale());
 	float text_width = 0, text_height = 0;
 	if (!label.empty())
 	{
@@ -152,8 +158,8 @@ void IntEditor::update_left_label_metrics(const GraphicsContext& context)
 	// don't let the label column eat into the number box; a label that's too
 	// wide for max_label_width gets clipped when drawn instead of shrunk
 	left_label_width = fixed_width
-						  ? max_label_width
-						  : std::min(text_width + 2 * padding, max_label_width);
+						 ? max_label_width
+						 : std::min(text_width + 2 * padding, max_label_width);
 }
 
 void IntEditor::onDisplay()
@@ -164,89 +170,64 @@ void IntEditor::onDisplay()
 
 	update_left_label_metrics(context);
 
-	float radius = corner_radius();
-	float line_width = line_thin();
-	theme->background.setFor(context);
+	const float radius = control_radius();
 
 	const bool label_left = label_position == LabelPosition::LEFT;
 
 	float box_left = get_box_left();
 	float box_width = getWidth() - box_left;
 	float zone_width = box_width * 0.2;
-	float box_top = px(BOX_INSET);
-	float box_bottom = label_left ? getHeight() - px(BOX_INSET)
-								  : getHeight() - px(BELOW_LABEL_HEIGHT);
+	// no higher than any other control: centred next to a label in front of it,
+	// otherwise sitting on the label below it (which puts that label level with
+	// the knobs' labels)
+	const float max_height = px(metric::CONTROL_HEIGHT - 2.0f * BOX_INSET);
+	const float room_bottom = label_left ? getHeight() - px(BOX_INSET)
+										 : getHeight() - px(BELOW_LABEL_HEIGHT);
+	const float height = std::min(room_bottom - px(BOX_INSET), max_height);
+	float box_top =
+		label_left ? (getHeight() - height) / 2 : room_bottom - height;
+	float box_bottom = box_top + height;
 	float box_center = (box_top + box_bottom) / 2;
 	float box_height = box_bottom - box_top;
 
-	auto fill_zone = [&](const MouseState zone)
+	const auto fill_zone = [&](const MouseState zone, const ControlState state)
 	{
+		Rectangle<float> area(box_left, box_top, zone_width, box_height);
+		Corner corners = Corner::LEFT;
 		switch (zone)
 		{
 		case MouseState::REDUCE:
-			fill_rounded_box(context,
-							 box_left,
-							 box_top,
-							 zone_width,
-							 box_height,
-							 radius,
-							 line_width,
-							 Corner::LEFT);
 			break;
 		case MouseState::CENTER:
-			fill_rounded_box(context,
-							 box_left + zone_width - line_width,
-							 box_top,
-							 box_width - 2 * zone_width + line_width * 2,
-							 box_height,
-							 radius,
-							 line_width,
-							 Corner::NONE);
+			area = Rectangle<float>(box_left + zone_width,
+									box_top,
+									box_width - 2 * zone_width,
+									box_height);
+			corners = Corner::NONE;
 			break;
 		case MouseState::INCREASE:
-			fill_rounded_box(context,
-							 box_left + box_width - zone_width,
-							 box_top,
-							 zone_width,
-							 box_height,
-							 radius,
-							 line_width,
-							 Corner::RIGHT);
+			area.setX(box_left + box_width - zone_width);
+			corners = Corner::RIGHT;
 			break;
 		default:
-			break;
+			return;
 		}
+		fill_box(context, area, control_color(state), radius, corners);
 	};
 
-	fill_zone(hover_state);
+	fill_box(context,
+			 Rectangle<float>(box_left, box_top, box_width, box_height),
+			 control_color(ControlState::IDLE),
+			 radius);
+	fill_zone(hover_state, ControlState::HOVER);
+	fill_zone(press_state, ControlState::ACTIVE);
 
-	theme->foreground.setFor(context);
-	draw_rounded_box(context,
-					 box_left,
-					 box_top,
-					 box_width,
-					 box_height,
-					 radius,
-					 line_width);
-	draw_rounded_box(context,
-					 box_left,
-					 box_top,
-					 zone_width,
-					 box_height,
-					 radius,
-					 line_width,
-					 Corner::LEFT);
-	draw_rounded_box(context,
-					 box_left + box_width - zone_width,
-					 box_top,
-					 zone_width,
-					 box_height,
-					 radius,
-					 line_width,
-					 Corner::RIGHT);
-
-	theme->foreground.setFor(context);
-	fill_zone(press_state);
+	theme->border.setFor(context);
+	for (const float x :
+		 {box_left + zone_width, box_left + box_width - zone_width})
+	{
+		Line<float>(x, box_top, x, box_bottom).draw(context, line());
+	}
 
 	float text_center_x = box_left + box_width / 2;
 
@@ -269,28 +250,28 @@ void IntEditor::onDisplay()
 
 		if (edit_replaces_text)
 		{
-			Color(1.0f, 1.0f, 1.0f, 0.25f).setFor(context);
+			theme->border_strong.setFor(context);
 			fill_rounded_box(context,
 							 text_center_x - text_width / 2 - text_size * 0.15f,
 							 box_center - text_size * 0.6f,
 							 text_width + text_size * 0.3f,
 							 text_size * 1.2f,
 							 radius * 0.5f,
-							 line_width);
+							 0);
 		}
 		else
 		{
 			const float caret_x = text_center_x + text_width / 2 + px(1);
-			Color(1.0f, 1.0f, 1.0f).setFor(context);
+			theme->text.setFor(context);
 			Line<float> caret(caret_x,
 							  box_center - text_size * 0.5f,
 							  caret_x,
 							  box_center + text_size * 0.5f);
-			caret.draw(context, line_thin());
+			caret.draw(context, stroke());
 		}
 	}
 
-	Color(255, 255, 255).setFor(context);
+	theme->text.setFor(context);
 	draw_text_clipped(context,
 					  text.c_str(),
 					  theme->font.c_str(),
@@ -303,6 +284,7 @@ void IntEditor::onDisplay()
 					  box_width - 2 * zone_width,
 					  box_height,
 					  true);
+	theme->text_dim.setFor(context);
 	draw_text_clipped(context,
 					  "-",
 					  theme->font.c_str(),
@@ -346,7 +328,7 @@ void IntEditor::onDisplay()
 	else
 	{
 		const float below_label_size =
-			scaled_font_size(font_role::LABEL, window->get_ui_scale());
+			scaled_font_size(font_role::SMALL, window->get_ui_scale());
 		draw_text_clipped(context,
 						  label.c_str(),
 						  theme->font.c_str(),
@@ -471,13 +453,9 @@ bool IntEditor::onMotion(const MotionEvent& event)
 		cancel_edit();
 	}
 
-	float diff = last_mouse_pos.getY() - event.pos.getY();
-
-	scroll_value = std::clamp(scroll_value + diff * scroll_speed,
-							  static_cast<float>(min_value),
-							  static_cast<float>(max_value));
+	drag(last_mouse_pos.getY() - event.pos.getY());
 	const int new_value =
-		std::clamp<long>(std::lround(scroll_value), min_value, max_value);
+		std::clamp<long long>(std::llround(scroll_value), min_value, max_value);
 	if (new_value != value)
 	{
 		set_value(new_value, true);
@@ -485,6 +463,23 @@ bool IntEditor::onMotion(const MotionEvent& event)
 
 	last_mouse_pos = event.pos;
 	return true;
+}
+
+void IntEditor::drag(const double pixels)
+{
+	const double max_speed =
+		(static_cast<double>(max_value) - min_value) / MIN_DRAG_RANGE;
+	// pixel by pixel, so the result doesn't depend on the motion event rate
+	for (double left = std::abs(pixels); left > 0; left -= 1)
+	{
+		const double speed = std::max(
+			MIN_DRAG_SPEED,
+			std::min(std::abs(scroll_value) * RELATIVE_DRAG_SPEED, max_speed));
+		scroll_value = std::clamp<double>(
+			scroll_value + std::copysign(speed * std::min(left, 1.0), pixels),
+			min_value,
+			max_value);
+	}
 }
 
 bool IntEditor::onCharacterInput(const CharacterInputEvent& event)

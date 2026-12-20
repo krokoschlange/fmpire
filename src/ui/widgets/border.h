@@ -17,6 +17,9 @@ protected:
 	void onDisplay() override;
 	void onPositionChanged(const PositionChangedEvent& event) override;
 	void onResize(const ResizeEvent& event) override;
+
+private:
+	int child_inset() const;
 };
 } // namespace fmpire
 

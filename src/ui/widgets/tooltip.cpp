@@ -67,11 +67,17 @@ void Tooltip::idle()
 
 void Tooltip::onDisplay()
 {
+	if (text.empty())
+	{
+		return;
+	}
+
 	const GraphicsContext& context = getGraphicsContext();
 
 	Widget* parent = getParentWidget();
 
-	float font_size = scaled_font_size(font_role::CAPTION, window->get_ui_scale());
+	float font_size =
+		scaled_font_size(font_role::SMALL, window->get_ui_scale());
 	float width, height;
 	get_text_rect(context,
 				  text.c_str(),
@@ -91,32 +97,10 @@ void Tooltip::onDisplay()
 		x = getAbsoluteX() - px(20) - width;
 	}
 
-	theme->background.setFor(context);
-	fill_rounded_box(context,
-					 x,
-					 y,
-					 width,
-					 height,
-					 corner_radius(),
-					 line_thin());
-
-	Color(255, 255, 255).setFor(context);
-	draw_text(context,
-			  text.c_str(),
-			  theme->font.c_str(),
-			  font_size,
-			  Anchor::CENTER,
-			  x + width / 2,
-			  y + height / 2);
-
-	theme->foreground.setFor(context);
-	draw_rounded_box(context,
-					 x,
-					 y,
-					 width,
-					 height,
-					 corner_radius(),
-					 line_thin());
+	const Rectangle<float> box(x, y, width, height);
+	fill_box(context, box, theme->raised, control_radius());
+	draw_frame(context, box, theme->border_strong, control_radius());
+	draw_label(context, text, font_role::SMALL, box, theme->text);
 }
 
 bool Tooltip::handle_motion(const MotionEvent& event)

@@ -1,7 +1,5 @@
 #include "border.h"
 
-#include "draw_operations.h"
-
 namespace fmpire
 {
 
@@ -18,17 +16,20 @@ void Border::onDisplay()
 {
 	clip();
 
-	const GraphicsContext& context = getGraphicsContext();
-	theme->background.setFor(context);
-	float line_width = line_very_thin();
-	float radius = corner_radius();
-	draw_rounded_box(context,
-					 0,
-					 0,
-					 getWidth(),
-					 getHeight(),
-					 radius,
-					 line_width);
+	// half the gap on each side, so two panels next to each other are a whole
+	// gap apart
+	const float inset = px(metric::GAP) * 0.5f;
+	draw_panel(getGraphicsContext(),
+			   Rectangle<float>(inset,
+								inset,
+								getWidth() - 2.0f * inset,
+								getHeight() - 2.0f * inset));
+}
+
+// the child sits inside the panel, not on its edge
+int Border::child_inset() const
+{
+	return ipx(metric::PANEL_INSET);
 }
 
 void Border::onPositionChanged(const PositionChangedEvent& event)
@@ -37,7 +38,8 @@ void Border::onPositionChanged(const PositionChangedEvent& event)
 	{
 		return;
 	}
-	getChildren().front()->setAbsolutePos(event.pos);
+	getChildren().front()->setAbsolutePos(event.pos.getX() + child_inset(),
+										  event.pos.getY() + child_inset());
 }
 
 void Border::onResize(const ResizeEvent& event)
@@ -46,7 +48,12 @@ void Border::onResize(const ResizeEvent& event)
 	{
 		return;
 	}
-	getChildren().front()->setSize(event.size);
+	const int inset = child_inset();
+	getChildren().front()->setAbsolutePos(getAbsoluteX() + inset,
+										  getAbsoluteY() + inset);
+	getChildren().front()->setSize(
+		std::max(static_cast<int>(event.size.getWidth()) - 2 * inset, 0),
+		std::max(static_cast<int>(event.size.getHeight()) - 2 * inset, 0));
 }
 
 } // namespace fmpire

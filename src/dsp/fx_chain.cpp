@@ -27,16 +27,16 @@ FXChain::~FXChain() noexcept
 {
 }
 
-void FXChain::note_on(const int note, const float velocity)
+void FXChain::note_on(const int note, const float velocity, const bool legato)
 {
 	if (note < 0 || note >= static_cast<int>(held_notes.size()))
 	{
 		return;
 	}
 
-	// the first note of a phrase restarts the modulators, further ones
-	// played while keys are held don't (like a legato note)
-	if (held_notes.none())
+	// every new note restarts the modulators, unless it glides on from a held
+	// one, where the voice's envelopes keep running too
+	if (!legato || held_notes.none())
 	{
 		restart_pending = true;
 	}

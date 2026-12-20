@@ -62,148 +62,69 @@ void Selector::onDisplay()
 {
 	clip();
 
+	if (options.empty())
+	{
+		return;
+	}
+
 	const GraphicsContext& context = getGraphicsContext();
 
-	float line_width = line_thin();
-	float box_width = (float) getWidth() / options.size();
+	// one track with a segment per option
+	const Rectangle<float> track = control_box(bounds());
+	fill_box(context,
+			 track,
+			 control_color(ControlState::IDLE),
+			 control_radius());
 
-	if (hover >= 0 && options.size() > 0)
+	const int count = static_cast<int>(options.size());
+	const float segment_width = track.getWidth() / count;
+	const auto segment = [&](const int index)
 	{
-		theme->background.setFor(context);
-		float x0 = box_width * hover - line_width / 2;
-		x0 = std::max<float>(x0, 0);
-		float x1 = box_width * (hover + 1) + line_width / 2;
-		x1 = std::min<float>(x1, getWidth());
+		return Rectangle<float>(track.getX() + segment_width * index,
+								track.getY(),
+								segment_width,
+								track.getHeight());
+	};
+	const auto fill_segment = [&](const int index, const ControlState state)
+	{
+		if (index < 0 || index >= count)
+		{
+			return;
+		}
 		Corner corners = Corner::NONE;
-		if (hover == 0)
+		if (index == 0)
 		{
-			corners = Corner::LEFT;
+			corners |= Corner::LEFT;
 		}
-		if (hover == options.size() - 1)
+		if (index == count - 1)
 		{
-			corners = Corner::RIGHT;
+			corners |= Corner::RIGHT;
 		}
-		fill_rounded_box(context,
-						 x0,
-						 0,
-						 x1 - x0,
-						 getHeight(),
-						 corner_radius(),
-						 line_width,
-						 corners);
+		fill_box(context,
+				 segment(index),
+				 control_color(state),
+				 control_radius(),
+				 corners);
+	};
+
+	fill_segment(hover, ControlState::HOVER);
+	fill_segment(selected, ControlState::ACTIVE);
+
+	theme->border.setFor(context);
+	for (int opt = 1; opt < count; opt++)
+	{
+		const float x = track.getX() + segment_width * opt;
+		Line<float>(x, track.getY(), x, track.getY() + track.getHeight())
+			.draw(context, line());
 	}
 
-	if (selected >= 0 && options.size() > 0)
+	for (int opt = 0; opt < count; opt++)
 	{
-		theme->foreground.setFor(context);
-		float x0 = box_width * selected - line_width / 2;
-		x0 = std::max<float>(x0, 0);
-		float x1 = box_width * (selected + 1) + line_width / 2;
-		x1 = std::min<float>(x1, getWidth());
-
-		Corner corners = Corner::NONE;
-		if (selected == 0)
-		{
-			corners = Corner::LEFT;
-		}
-		if (selected == options.size() - 1)
-		{
-			corners = Corner::RIGHT;
-		}
-
-		fill_rounded_box(context,
-						 x0,
-						 0,
-						 x1 - x0,
-						 getHeight(),
-						 corner_radius(),
-						 line_width,
-						 corners);
-	}
-	const float font_size = scaled_font_size(font_role_size, window->get_ui_scale());
-	Color(255, 255, 255).setFor(context);
-	for (size_t opt = 0; opt < options.size(); opt++)
-	{
-		float x = box_width * opt + box_width * 0.5;
-		draw_text_clipped(context,
-						  options[opt].c_str(),
-						  theme->font.c_str(),
-						  font_size,
-						  Anchor::CENTER,
-						  x,
-						  getHeight() * 0.5,
-						  box_width * opt,
-						  0,
-						  box_width,
-						  getHeight());
-	}
-
-
-	theme->foreground.setFor(context);
-	for (size_t opt = 1; opt < options.size(); opt++)
-	{
-		float x0 = box_width * opt;
-		Line<float> separator(x0, 0, x0, getHeight());
-		separator.draw(context, line_width);
-	}
-	draw_rounded_box(context,
-					 0,
-					 0,
-					 getWidth(),
-					 getHeight(),
-					 corner_radius(),
-					 line_width);
-
-	if (hover >= 0 && options.size() > 0)
-	{
-		theme->foreground.setFor(context);
-		float x0 = box_width * hover - line_width / 2;
-		x0 = std::max<float>(x0, 0);
-		float x1 = box_width * (hover + 1) + line_width / 2;
-		x1 = std::min<float>(x1, getWidth());
-		Corner corners = Corner::NONE;
-		if (hover == 0)
-		{
-			corners = Corner::LEFT;
-		}
-		if (hover == options.size() - 1)
-		{
-			corners = Corner::RIGHT;
-		}
-		draw_rounded_box(context,
-						 x0,
-						 0,
-						 x1 - x0,
-						 getHeight(),
-						 corner_radius(),
-						 line_width,
-						 corners);
-	}
-
-	if (selected >= 0 && options.size() > 0)
-	{
-		theme->highlight.setFor(context);
-		float x0 = box_width * selected - line_width / 2;
-		x0 = std::max<float>(x0, 0);
-		float x1 = box_width * (selected + 1) + line_width / 2;
-		x1 = std::min<float>(x1, getWidth());
-		Corner corners = Corner::NONE;
-		if (selected == 0)
-		{
-			corners = Corner::LEFT;
-		}
-		if (selected == options.size() - 1)
-		{
-			corners = Corner::RIGHT;
-		}
-		draw_rounded_box(context,
-						 x0,
-						 0,
-						 x1 - x0,
-						 getHeight(),
-						 corner_radius(),
-						 line_width,
-						 corners);
+		draw_label(context,
+				   options[opt],
+				   font_role_size,
+				   segment(opt),
+				   theme->text);
 	}
 }
 

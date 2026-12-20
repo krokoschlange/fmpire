@@ -31,6 +31,8 @@ void HarmonicEditor::onDisplay()
 		part->get_harmonics().resize(128, {0.0f, 0.0f});
 	}
 
+	draw_well(context, bounds());
+
 	uint32_t box_count = part != nullptr ? part->get_harmonics().size() : 128;
 
 	float h = getHeight();
@@ -52,7 +54,7 @@ void HarmonicEditor::onDisplay()
 		float bar_h = amp_h * amp;
 		if (bar_h > 0.0f)
 		{
-			theme->foreground.setFor(context);
+			theme->accent.setFor(context);
 			Rectangle<float> amp_rect(x + px(2),
 									  amp_h - bar_h,
 									  get_box_width() - px(4),
@@ -62,11 +64,11 @@ void HarmonicEditor::onDisplay()
 
 		// Divider
 		Line<float> div(x, amp_h, x + get_box_width(), amp_h);
-		theme->background.setFor(context);
-		div.draw(context, line_thin());
+		theme->border_strong.setFor(context);
+		div.draw(context, line());
 
 		// Phase dot
-		theme->foreground.setFor(context);
+		theme->accent.setFor(context);
 		float phase_y = amp_h + phase_h * (1.0f - phase);
 		Rectangle<float> phase_dot(x + get_box_width() * 0.5f - px(2),
 								   phase_y - px(2),
@@ -76,15 +78,15 @@ void HarmonicEditor::onDisplay()
 
 		// Divider between harmonics
 		Line<float> v_div(x, 0, x, h);
-		theme->background.setFor(context);
-		v_div.draw(context, px(1));
+		theme->border.setFor(context);
+		v_div.draw(context, line());
 
 		if (i % 8 == 0)
 		{
-			Color(255, 255, 255).setFor(context);
+			theme->text_dim.setFor(context);
 			const std::string index_text = std::to_string(i);
 			const float text_size =
-				scaled_font_size(font_role::LABEL, window->get_ui_scale());
+				scaled_font_size(font_role::SMALL, window->get_ui_scale());
 			draw_text_clipped(context,
 							  index_text.c_str(),
 							  theme->font.c_str(),
@@ -98,6 +100,8 @@ void HarmonicEditor::onDisplay()
 							  h);
 		}
 	}
+
+	draw_well_frame(context, bounds());
 }
 
 void HarmonicEditor::apply_drag_position(const Point<double>& pos)
@@ -123,7 +127,8 @@ void HarmonicEditor::apply_drag_position(const Point<double>& pos)
 	{
 		y = std::clamp(y, amp_h, h);
 		float phase = 1.0f - ((y - amp_h) / (h - amp_h));
-		part->get_harmonics()[harmonic_idx].phase = std::clamp(phase, 0.0f, 1.0f);
+		part->get_harmonics()[harmonic_idx].phase =
+			std::clamp(phase, 0.0f, 1.0f);
 	}
 
 	if (callback)

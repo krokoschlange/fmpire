@@ -9,8 +9,9 @@ KeyboardBar::KeyboardBar(Widget* parent) :
 	// the octave editor on the left, then the keys over the whole height
 	add_fixed_column(102, 5, 5);
 	add_column(1, 0, 0);
-	add_fixed_row(13, 0, 0);
-	add_fixed_row(61, 0, 0);
+	add_row(1, 0, 0);
+	// with its label below, see IntEditor
+	add_fixed_row(metric::CONTROL_HEIGHT + 13, 0, 0);
 	add_row(1, 0, 0);
 
 	octave_editor = new IntEditor(this);

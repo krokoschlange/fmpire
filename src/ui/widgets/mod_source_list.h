@@ -34,7 +34,8 @@ public:
 
 	virtual void on_modulation_changed() override;
 
-	virtual void on_macro_changed(const size_t index, const float value) override;
+	virtual void on_macro_changed(const size_t index,
+								  const float value) override;
 
 	virtual void drag_started(Knob* const knob) override;
 	virtual void drag_ended(Knob* const knob) override;
@@ -49,7 +50,7 @@ protected:
 
 private:
 	// the height of a modulator row
-	float row_height() const { return px(34); }
+	float row_height() const { return px(30); }
 
 	// a built-in source in the grid at the top
 	struct Tile

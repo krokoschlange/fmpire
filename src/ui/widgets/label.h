@@ -13,12 +13,18 @@ public:
 	virtual ~Label() noexcept;
 
 	void set_text(std::string txt);
+	// One of the font_role:: constants; defaults to font_role::TITLE.
+	void set_font_role(const float role_size);
+	// a caption in front of a control, instead of a title
+	void set_caption(bool is_caption);
 
 protected:
 	void onDisplay() override;
 
 private:
 	std::string text;
+	bool caption = false;
+	float font_role_size = font_role::TITLE;
 };
 
 } // namespace fmpire

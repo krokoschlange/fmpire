@@ -28,14 +28,8 @@ void ScrollContainer::onDisplay()
 
 	const GraphicsContext& context = getGraphicsContext();
 
-	theme->background.setFor(context);
-	draw_rounded_box(context,
-					 0,
-					 0,
-					 getWidth(),
-					 getHeight(),
-					 corner_radius(),
-					 line_very_thin());
+	const auto draw_handle = [&](const Rectangle<float>& handle)
+	{ fill_box(context, control_box(handle), theme->hover, control_radius()); };
 
 	if (scroll_mode & VERTICAL)
 	{
@@ -44,19 +38,12 @@ void ScrollContainer::onDisplay()
 		float bar_height = getHeight();
 		if (scroll_mode & HORIZONTAL)
 		{
-			bar_height =
-				std::max(0.0f,
-						 bar_height - bar_thickness());
+			bar_height = std::max(0.0f, bar_height - bar_thickness());
 		}
 
-		theme->background.setFor(context);
-		draw_rounded_box(context,
-						 getWidth() - bar_width,
-						 0,
-						 bar_width,
-						 bar_height,
-						 corner_radius(),
-						 line_very_thin());
+		draw_well(
+			context,
+			Rectangle<float>(getWidth() - bar_width, 0, bar_width, bar_height));
 
 		if (scroll_height > bar_height)
 		{
@@ -65,14 +52,10 @@ void ScrollContainer::onDisplay()
 			float handle_pos = (bar_height - handle_height) * vertical_scroll
 							 / (scroll_height - bar_height);
 
-			theme->foreground.setFor(context);
-			fill_rounded_box(context,
-							 getWidth() - bar_width,
-							 handle_pos,
-							 bar_width,
-							 handle_height,
-							 corner_radius(),
-							 line_thin());
+			draw_handle(Rectangle<float>(getWidth() - bar_width,
+										 handle_pos,
+										 bar_width,
+										 handle_height));
 		}
 	}
 
@@ -83,18 +66,14 @@ void ScrollContainer::onDisplay()
 		float bar_width = getWidth();
 		if (scroll_mode & VERTICAL)
 		{
-			bar_width =
-				std::max(0.0f, bar_width - bar_thickness());
+			bar_width = std::max(0.0f, bar_width - bar_thickness());
 		}
 
-		theme->background.setFor(context);
-		draw_rounded_box(context,
-						 0,
-						 getHeight() - bar_height,
-						 bar_width,
-						 bar_height,
-						 corner_radius(),
-						 line_very_thin());
+		draw_well(context,
+				  Rectangle<float>(0,
+								   getHeight() - bar_height,
+								   bar_width,
+								   bar_height));
 
 		if (scroll_width > bar_width)
 		{
@@ -103,14 +82,10 @@ void ScrollContainer::onDisplay()
 			float handle_pos = (bar_width - handle_width) * horizontal_scroll
 							 / (scroll_width - bar_width);
 
-			theme->foreground.setFor(context);
-			fill_rounded_box(context,
-							 handle_pos,
-							 getHeight() - bar_height,
-							 handle_width,
-							 bar_height,
-							 corner_radius(),
-							 line_thin());
+			draw_handle(Rectangle<float>(handle_pos,
+										 getHeight() - bar_height,
+										 handle_width,
+										 bar_height));
 		}
 	}
 }
@@ -135,9 +110,7 @@ bool ScrollContainer::onMouse(const MouseEvent& event)
 			float bar_height = getHeight();
 			if (scroll_mode & HORIZONTAL)
 			{
-				bar_height =
-					std::max(0.0f,
-							 bar_height - bar_thickness());
+				bar_height = std::max(0.0f, bar_height - bar_thickness());
 			}
 
 			if (scroll_height > bar_height)
@@ -168,9 +141,7 @@ bool ScrollContainer::onMouse(const MouseEvent& event)
 			float bar_width = getWidth();
 			if (scroll_mode & VERTICAL)
 			{
-				bar_width =
-					std::max(0.0f,
-							 bar_width - bar_thickness());
+				bar_width = std::max(0.0f, bar_width - bar_thickness());
 			}
 
 			if (scroll_width > bar_width)
@@ -213,9 +184,7 @@ bool ScrollContainer::onMotion(const MotionEvent& event)
 		float bar_height = getHeight();
 		if (scroll_mode & HORIZONTAL)
 		{
-			bar_height =
-				std::max(0.0f,
-						 bar_height - bar_thickness());
+			bar_height = std::max(0.0f, bar_height - bar_thickness());
 		}
 
 		if (bar_height < scroll_height)
@@ -243,8 +212,7 @@ bool ScrollContainer::onMotion(const MotionEvent& event)
 		float bar_width = getWidth();
 		if (scroll_mode & VERTICAL)
 		{
-			bar_width =
-				std::max(0.0f, bar_width - bar_thickness());
+			bar_width = std::max(0.0f, bar_width - bar_thickness());
 		}
 
 		if (bar_width < scroll_width)
@@ -278,9 +246,7 @@ bool ScrollContainer::onScroll(const ScrollEvent& event)
 		float bar_height = getHeight();
 		if (scroll_mode & HORIZONTAL)
 		{
-			bar_height =
-				std::max(0.0f,
-						 bar_height - bar_thickness());
+			bar_height = std::max(0.0f, bar_height - bar_thickness());
 		}
 
 		if (bar_height < scroll_height)
@@ -298,8 +264,7 @@ bool ScrollContainer::onScroll(const ScrollEvent& event)
 		float bar_width = getWidth();
 		if (scroll_mode & VERTICAL)
 		{
-			bar_width =
-				std::max(0.0f, bar_width - bar_thickness());
+			bar_width = std::max(0.0f, bar_width - bar_thickness());
 		}
 
 		if (bar_width < scroll_width)
@@ -330,13 +295,9 @@ void ScrollContainer::update_child_position()
 	FMpireWidget* const child = (FMpireWidget*) getChildren().front();
 
 	const float visible_height =
-		getHeight()
-		- ((scroll_mode & HORIZONTAL) ? bar_thickness()
-									  : 0.0f);
+		getHeight() - ((scroll_mode & HORIZONTAL) ? bar_thickness() : 0.0f);
 	const float visible_width =
-		getWidth()
-		- ((scroll_mode & VERTICAL) ? bar_thickness()
-									: 0.0f);
+		getWidth() - ((scroll_mode & VERTICAL) ? bar_thickness() : 0.0f);
 	vertical_scroll =
 		std::clamp(vertical_scroll,
 				   0.0f,
@@ -406,7 +367,7 @@ void ScrollContainer::update_child_position()
 										  getAbsoluteY(),
 										  clip_width,
 										  clip_height),
-						 corner_radius(),
+						 control_radius(),
 						 clip_corners);
 }
 

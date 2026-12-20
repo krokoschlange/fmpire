@@ -55,8 +55,7 @@ private:
 
 	bool dragging;
 	bool drag_moved;
-	float scroll_value;
-	float scroll_speed;
+	double scroll_value;
 	Point<double> press_mouse_pos;
 	Point<double> last_mouse_pos;
 
@@ -72,6 +71,7 @@ private:
 
 	MouseState get_zone(const double x) const;
 	float get_box_left() const;
+	void drag(const double pixels);
 	void update_left_label_metrics(const GraphicsContext& context);
 
 	void begin_edit();

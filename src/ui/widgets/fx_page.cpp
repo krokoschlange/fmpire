@@ -12,12 +12,12 @@ FxPage::FxPage(Widget* parent, StateManager& state_mgr) :
 	GridContainer(parent),
 	model(state_mgr.get_fx())
 {
-	add_fixed_row(34, 0, 0);
+	add_fixed_row(metric::CONTROL_HEIGHT + metric::GAP, 0, metric::GAP);
 	add_row(12, 0, 0);
 	add_column(1, 0, 0);
 
 	toolbar = new GridContainer(this);
-	toolbar->add_row(1, 2, 2);
+	toolbar->add_row(1, 0, 0);
 	put(toolbar, 0, 0);
 
 	for (size_t index = 0; index < static_cast<size_t>(FxType::COUNT); index++)
@@ -33,7 +33,7 @@ FxPage::FxPage(Widget* parent, StateManager& state_mgr) :
 		button->set_callback(this);
 
 		// as wide as the text needs, up to a limit
-		toolbar->add_column(1, 2, 2);
+		toolbar->add_column(1, 0, 0);
 		toolbar->put(button, 0, add_buttons.size());
 		add_buttons.push_back(button);
 		add_types.push_back(type);

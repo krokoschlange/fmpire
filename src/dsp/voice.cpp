@@ -21,12 +21,14 @@ OscillatorVoice::OscillatorVoice() :
 	last_sample(0.0f),
 	reference_index(0),
 	inv_samplerate(1.0f / 44100.0f),
+	inv_highest_harmonic(2.0f),
 	row_valid(false),
 	cached_row_position(0.0f),
 	pan_valid(false),
 	cached_spread(0.0f),
 	ratio_valid(false),
 	cached_unison_detune(0.0f),
+	max_unison_ratio(1.0f),
 	detune_valid(false),
 	cached_detune(0.0f),
 	detune_factor(1.0f),
@@ -61,6 +63,10 @@ void OscillatorVoice::init(std::default_random_engine& rand,
 {
 	samplerate = rate;
 	inv_samplerate = 1.0f / rate;
+	// A harmonic above Nyquist folds back to (rate - frequency), which nobody
+	// hears as long as that stays above 20 kHz. Low sample rates have no room
+	// for that and stop at Nyquist.
+	inv_highest_harmonic = 1.0f / std::max(0.5f, 1.0f - 20000.0f / rate);
 	pan_valid = false;
 	ratio_valid = false;
 	detune_valid = false;
@@ -73,8 +79,8 @@ void OscillatorVoice::init(std::default_random_engine& rand,
 	{
 		float unison_phase_random =
 			dist(rand) * oscillator->params.unison_phase_random;
-		float phase =
-			oscillator->params.phase_offset + phase_random + unison_phase_random;
+		float phase = oscillator->params.phase_offset + phase_random
+					+ unison_phase_random;
 		phase = std::fmod(phase, 1.0f);
 		unison_phases[unison_voice] = phase;
 	}
@@ -123,7 +129,8 @@ void OscillatorVoice::calculate_unison_parameters()
 			unison_detunes[unison_voice] =
 				(oscillator->params.unison_size - 1 - unison_voice) * 2 + 1;
 		}
-		unison_detunes[unison_voice] /= (float) (oscillator->params.unison_size - 1);
+		unison_detunes[unison_voice] /=
+			(float) (oscillator->params.unison_size - 1);
 		if (oscillator->params.unison_size == 1)
 		{
 			unison_detunes[unison_voice] = 0.5f;
@@ -294,11 +301,14 @@ void OscillatorVoice::run_one_sample(float& left,
 	}
 	if (!ratio_valid || unison_detune_now != cached_unison_detune)
 	{
+		max_unison_ratio = 0.0f;
 		for (size_t unison_voice = 0; unison_voice < unison_size;
 			 unison_voice++)
 		{
 			unison_ratio[unison_voice] = exp2_fast(unison_detunes[unison_voice]
 												   * unison_detune_now / 12.0f);
+			max_unison_ratio =
+				std::max(max_unison_ratio, unison_ratio[unison_voice]);
 		}
 		cached_unison_detune = unison_detune_now;
 		ratio_valid = true;
@@ -321,8 +331,12 @@ void OscillatorVoice::run_one_sample(float& left,
 
 	const Wavetable* const table = oscillator->wavetable.get();
 	Wavetable::Row row;
+	Wavetable::Band band;
 	if (table && !oscillator->params.noise)
 	{
+		// one level for all unison voices, the one the highest of them needs
+		band = table->band(std::fabs(frequency) * max_unison_ratio
+						   * inv_highest_harmonic);
 		if (!row_valid || wavetable_position_now != cached_row_position)
 		{
 			cached_row = table->row(wavetable_position_now);
@@ -350,7 +364,8 @@ void OscillatorVoice::run_one_sample(float& left,
 			// phase modulation goes below 0 and above 1
 			smpl = table->sample_row(
 				row,
-				cross.phase != 0.0f ? wrap_unit(phase + cross.phase) : phase);
+				cross.phase != 0.0f ? wrap_unit(phase + cross.phase) : phase,
+				band);
 		}
 
 		// AM and RM; what other oscillators get to modulate with
@@ -695,7 +710,8 @@ void Voice::run(float** inout,
 	{
 		const Modulator& mod = modulators[mod_idx];
 		if (mod.is_enabled()
-			&& modulator_voices[mod_idx].get_generation() != mod.get_generation())
+			&& modulator_voices[mod_idx].get_generation()
+				   != mod.get_generation())
 		{
 			modulator_voices[mod_idx].init(mod, samplerate);
 		}
@@ -821,8 +837,8 @@ float Voice::get_modulation_offset(const TargetType target,
 		const size_t modulator = target_object % FMPIRE_OSC_COUNT;
 		return carrier < FMPIRE_OSC_COUNT
 				 ? oscillator_voices[carrier].get_cross_modulation(
-					 static_cast<size_t>(target) - osc_target_count,
-					 modulator)
+					   static_cast<size_t>(target) - osc_target_count,
+					   modulator)
 				 : 0.0f;
 	}
 	// effect parameters are modulated by the effect chain, not the voices
@@ -837,7 +853,8 @@ float Voice::get_modulation_offset(const TargetType target,
 
 float Voice::get_playhead(const size_t id) const
 {
-	if (!patch || id >= patch->modulators.size() || id >= modulator_voices.size())
+	if (!patch || id >= patch->modulators.size()
+		|| id >= modulator_voices.size())
 	{
 		return -1.0f;
 	}

@@ -108,7 +108,8 @@ public:
 	inline float get_cross_modulation(const size_t type,
 									  const size_t modulator) const
 	{
-		const uint8_t entry = matrix_entry_index[type * FMPIRE_OSC_COUNT + modulator];
+		const uint8_t entry =
+			matrix_entry_index[type * FMPIRE_OSC_COUNT + modulator];
 		return entry != no_entry ? matrix_entries[entry].offset : 0.0f;
 	}
 
@@ -118,7 +119,8 @@ public:
 									 const size_t modulator,
 									 const float value)
 	{
-		const uint8_t entry = matrix_entry_index[type * FMPIRE_OSC_COUNT + modulator];
+		const uint8_t entry =
+			matrix_entry_index[type * FMPIRE_OSC_COUNT + modulator];
 		if (entry != no_entry)
 		{
 			matrix_entries[entry].offset += value;
@@ -142,6 +144,8 @@ private:
 	// were computed for, instead of with trigonometry and exponentials for
 	// every unison voice in every sample.
 	float inv_samplerate;
+	// turns a phase increment into the ratio Wavetable::band() wants
+	float inv_highest_harmonic;
 	// the wavetable rows of `cached_row_position`, valid within one patch
 	bool row_valid;
 	float cached_row_position;
@@ -155,6 +159,7 @@ private:
 	bool ratio_valid;
 	float cached_unison_detune;
 	std::array<float, FMPIRE_MAX_UNISON_AMOUNT> unison_ratio;
+	float max_unison_ratio; // of those, for the choice of the table level
 	// the frequency factor of the detune and the note shift
 	bool detune_valid;
 	float cached_detune;
@@ -193,9 +198,11 @@ private:
 
 	static constexpr uint8_t no_entry = 255;
 
-	std::array<MatrixEntry, matrix_type_count * FMPIRE_OSC_COUNT> matrix_entries;
+	std::array<MatrixEntry, matrix_type_count * FMPIRE_OSC_COUNT>
+		matrix_entries;
 	size_t matrix_entry_count;
-	std::array<uint8_t, matrix_type_count * FMPIRE_OSC_COUNT> matrix_entry_index;
+	std::array<uint8_t, matrix_type_count * FMPIRE_OSC_COUNT>
+		matrix_entry_index;
 };
 
 class Voice
@@ -232,7 +239,8 @@ public:
 
 	// Audio thread, before anything else in a block: the patch to play from
 	// now on. Grows the per-modulator playback state if the patch has more
-	// modulators than any patch before (the only allocation on the audio thread).
+	// modulators than any patch before (the only allocation on the audio
+	// thread).
 	void set_patch(const Patch& new_patch);
 
 	inline void set_poly_pressure(const float pressure)
@@ -248,6 +256,7 @@ public:
 
 	// True once the key was let go (the voice may still be playing its tail).
 	bool is_stopping() const { return stop_voice; }
+
 	size_t get_age() const { return age; }
 
 	// The offset the routes added to a target in the last sample (in knob

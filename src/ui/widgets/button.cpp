@@ -10,8 +10,7 @@ Button::Button(Widget* parent) :
 	state(State::NORMAL),
 	is_toggle(false),
 	text(""),
-	callback(nullptr),
-	is_drawing_normal_bg(false)
+	callback(nullptr)
 {
 }
 
@@ -69,75 +68,27 @@ void Button::onDisplay()
 
 	const GraphicsContext& context = getGraphicsContext();
 
-	bool draw_bg = false;
+	ControlState look = ControlState::IDLE;
 	switch (state)
 	{
 	case State::DISABLED:
-	case State::NORMAL:
-		if (is_drawing_normal_bg)
-		{
-			draw_bg = true;
-			theme->background.setFor(context);
-		}
-		break;
-	case State::HOVER:
-		draw_bg = true;
-		theme->foreground.setFor(context);
-		break;
-	case State::PRESS:
-		draw_bg = true;
-		theme->highlight.setFor(context);
-		break;
-	}
-	float line_width = line_thin();
-	if (draw_bg)
-	{
-		fill_rounded_box(context,
-						 0,
-						 0,
-						 getWidth(),
-						 getHeight(),
-						 corner_radius(),
-						 line_width);
-	}
-
-	switch (state)
-	{
-	case State::DISABLED:
-		theme->background.setFor(context);
+		look = ControlState::DISABLED;
 		break;
 	case State::NORMAL:
-		theme->foreground.setFor(context);
 		break;
 	case State::HOVER:
-		theme->highlight.setFor(context);
+		look = ControlState::HOVER;
 		break;
 	case State::PRESS:
-		theme->highlight.setFor(context);
+		look = ControlState::ACTIVE;
 		break;
 	}
-
-	draw_rounded_box(context,
-					 0,
-					 0,
-					 getWidth(),
-					 getHeight(),
-					 corner_radius(),
-					 line_width);
-
-	Color(255, 255, 255).setFor(context);
-	const float text_size = scaled_font_size(font_role::BODY, window->get_ui_scale());
-	draw_text_clipped(context,
-					  text.c_str(),
-					  theme->font.c_str(),
-					  text_size,
-					  Anchor::CENTER,
-					  getWidth() / 2,
-					  getHeight() / 2,
-					  0,
-					  0,
-					  getWidth(),
-					  getHeight());
+	draw_control(context, bounds(), look);
+	draw_label(context,
+			   text,
+			   font_role::BODY,
+			   bounds(),
+			   state == State::DISABLED ? theme->text_dim : theme->text);
 }
 
 bool Button::onMouse(const MouseEvent& event)

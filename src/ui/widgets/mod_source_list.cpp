@@ -16,7 +16,9 @@ constexpr size_t grid_columns = 4;
 constexpr float tile_margin = 2.0f;
 constexpr float macro_tile_height = 52.0f;
 constexpr float macro_caption_height = 14.0f;
-constexpr float midi_tile_height = 20.0f;
+// a chip as high as any other control, between the margins of its tile
+constexpr float midi_tile_height =
+	metric::CONTROL_HEIGHT - 2.0f * metric::CONTROL_INSET + 2.0f * tile_margin;
 
 constexpr float toggle_width = 26.0f;
 constexpr float toggle_margin = 6.0f;
@@ -33,14 +35,14 @@ struct FixedSource
 };
 
 const FixedSource fixed_sources[] = {
-	{SourceType::VELOCITY, 0, "VEL", "Velocity"},
-	{SourceType::KEY, 0, "KEY", "Key"},
-	{SourceType::PITCH_BEND, 0, "PB", "Pitch bend"},
-	{SourceType::CHANNEL_PRESSURE, 0, "AT", "Channel aftertouch"},
-	{SourceType::POLY_PRESSURE, 0, "PAT", "Polyphonic aftertouch"},
-	{SourceType::MIDI_CC, 1, "MW", "Mod wheel (CC 1)"},
-	{SourceType::MIDI_CC, 2, "BR", "Breath (CC 2)"},
-	{SourceType::MIDI_CC, 11, "EXPR", "Expression (CC 11)"},
+	{        SourceType::VELOCITY,  0,  "VEL",              "Velocity"},
+	{             SourceType::KEY,  0,  "KEY",                   "Key"},
+	{      SourceType::PITCH_BEND,  0,   "PB",            "Pitch bend"},
+	{SourceType::CHANNEL_PRESSURE,  0,   "AT",    "Channel aftertouch"},
+	{   SourceType::POLY_PRESSURE,  0,  "PAT", "Polyphonic aftertouch"},
+	{         SourceType::MIDI_CC,  1,   "MW",      "Mod wheel (CC 1)"},
+	{         SourceType::MIDI_CC,  2,   "BR",         "Breath (CC 2)"},
+	{         SourceType::MIDI_CC, 11, "EXPR",    "Expression (CC 11)"},
 };
 
 constexpr size_t fixed_source_count =
@@ -60,10 +62,6 @@ bool is_fixed_cc(const uint16_t controller)
 	return false;
 }
 
-void set_armed_color(const GraphicsContext& context, Theme* theme)
-{
-	theme->secondary.setFor(context);
-}
 } // namespace
 
 ModSourceList::ModSourceList(Widget* parent, StateManager& state_mgr) :
@@ -73,9 +71,11 @@ ModSourceList::ModSourceList(Widget* parent, StateManager& state_mgr) :
 {
 	for (size_t macro = 0; macro < FMPIRE_MACRO_COUNT; macro++)
 	{
-		tiles.push_back({{SourceType::MACRO, static_cast<uint16_t>(macro)},
-						 "M" + std::to_string(macro + 1),
-						 "Macro " + std::to_string(macro + 1)});
+		tiles.push_back({
+			{SourceType::MACRO, static_cast<uint16_t>(macro)},
+			"M" + std::to_string(macro + 1),
+			"Macro " + std::to_string(macro + 1)
+        });
 
 		Ref<Knob> knob = new Knob(this);
 		knob->set_callback(this);
@@ -87,7 +87,11 @@ ModSourceList::ModSourceList(Widget* parent, StateManager& state_mgr) :
 
 	for (const FixedSource& fixed : fixed_sources)
 	{
-		tiles.push_back({{fixed.type, fixed.index}, fixed.label, fixed.tooltip});
+		tiles.push_back({
+			{fixed.type, fixed.index},
+			fixed.label,
+			fixed.tooltip
+        });
 	}
 
 	model.add_listener(this);
@@ -173,9 +177,10 @@ void ModSourceList::rebuild_rows()
 
 		const bool is_lfo =
 			model.get_modulator(id).settings.type == ModulatorType::LFO;
-		rows.push_back({{SourceType::MODULATOR, static_cast<uint16_t>(id)},
-						std::string(is_lfo ? "LFO " : "ENV ")
-							+ std::to_string(id + 1)});
+		rows.push_back({
+			{SourceType::MODULATOR, static_cast<uint16_t>(id)},
+			std::string(is_lfo ? "LFO " : "ENV ") + std::to_string(id + 1)
+        });
 	}
 
 	// controllers that are routed but don't have a fixed entry
@@ -191,8 +196,10 @@ void ModSourceList::rebuild_rows()
 	}
 	for (const uint16_t controller : extra_controllers)
 	{
-		rows.push_back({{SourceType::MIDI_CC, controller},
-						"CC " + std::to_string(controller)});
+		rows.push_back({
+			{SourceType::MIDI_CC, controller},
+			"CC " + std::to_string(controller)
+        });
 	}
 }
 
@@ -219,12 +226,12 @@ Rectangle<double> ModSourceList::tile_rect(const size_t tile) const
 	}
 
 	const size_t index = tile - FMPIRE_MACRO_COUNT;
-	return Rectangle<double>(
-		(index % grid_columns) * width,
-		macro_grid_rows * px(macro_tile_height)
-			+ (index / grid_columns) * px(midi_tile_height),
-		width,
-		px(midi_tile_height));
+	return Rectangle<double>((index % grid_columns) * width,
+							 macro_grid_rows * px(macro_tile_height)
+								 + (index / grid_columns)
+									   * px(midi_tile_height),
+							 width,
+							 px(midi_tile_height));
 }
 
 Rectangle<double> ModSourceList::tile_toggle_rect(const size_t tile) const
@@ -282,10 +289,9 @@ void ModSourceList::layout_knobs()
 	for (size_t macro = 0; macro < macro_knobs.size(); macro++)
 	{
 		const Rectangle<double> rect = tile_knob_rect(macro);
-		macro_knobs[macro]->setAbsolutePos(getAbsoluteX()
-											   + static_cast<int>(rect.getX()),
-										   getAbsoluteY()
-											   + static_cast<int>(rect.getY()));
+		macro_knobs[macro]->setAbsolutePos(
+			getAbsoluteX() + static_cast<int>(rect.getX()),
+			getAbsoluteY() + static_cast<int>(rect.getY()));
 		macro_knobs[macro]->setSize(static_cast<uint>(rect.getWidth()),
 									static_cast<uint>(rect.getHeight()));
 	}
@@ -308,44 +314,37 @@ void ModSourceList::draw_tile(const GraphicsContext& context,
 	const bool is_armed =
 		armed.type != SourceType::NONE && armed == tiles[tile].source;
 
-	const Rectangle<double> box = tile_rect(tile);
-	theme->background.setFor(context);
-	draw_rounded_box(context,
-					 box.getX() + px(tile_margin),
-					 box.getY() + px(tile_margin),
-					 box.getWidth() - 2 * px(tile_margin),
-					 box.getHeight() - 2 * px(tile_margin),
-					 corner_radius(),
-					 line_very_thin());
+	const Rectangle<double> area = tile_rect(tile);
+	const float margin = px(tile_margin);
+	const Rectangle<float> box(area.getX() + margin,
+							   area.getY() + margin,
+							   area.getWidth() - 2 * margin,
+							   area.getHeight() - 2 * margin);
+	const Rectangle<double> caption = tile_toggle_rect(tile);
+	const Rectangle<float> toggle(caption.getX(),
+								  caption.getY(),
+								  caption.getWidth(),
+								  caption.getHeight());
 
-	// macros arm through their caption, the knob below is the value
-	const Rectangle<double> toggle = tile_toggle_rect(tile);
-	if (is_armed)
+	// macros arm through their caption, the knob below is the value; a MIDI
+	// source is nothing but its toggle
+	const bool has_knob = box.getHeight() > toggle.getHeight() * 1.5f;
+	if (has_knob)
 	{
-		set_armed_color(context, theme);
-		fill_rounded_box(context,
-						 toggle.getX(),
-						 toggle.getY(),
-						 toggle.getWidth(),
-						 toggle.getHeight(),
-						 corner_radius(),
-						 line_very_thin());
+		draw_panel(context, box);
 	}
-
-	Color(255, 255, 255).setFor(context);
-	const float caption_size =
-		scaled_font_size(font_role::CAPTION, window->get_ui_scale());
-	draw_text_clipped(context,
-					  tiles[tile].label.c_str(),
-					  theme->font.c_str(),
-					  caption_size,
-					  Anchor::CENTER,
-					  toggle.getX() + toggle.getWidth() * 0.5f,
-					  toggle.getY() + toggle.getHeight() * 0.5f,
-					  toggle.getX(),
-					  toggle.getY(),
-					  toggle.getWidth(),
-					  toggle.getHeight());
+	if (is_armed || !has_knob)
+	{
+		fill_box(context,
+				 has_knob ? toggle : box,
+				 is_armed ? theme->modulation : theme->raised,
+				 control_radius());
+	}
+	draw_label(context,
+			   tiles[tile].label,
+			   font_role::SMALL,
+			   toggle,
+			   is_armed ? theme->background : theme->text);
 }
 
 void ModSourceList::draw_row(const GraphicsContext& context,
@@ -360,40 +359,21 @@ void ModSourceList::draw_row(const GraphicsContext& context,
 	const bool is_selected = is_modulator && row.source.index == selected;
 	const bool is_armed = armed.type != SourceType::NONE && armed == row.source;
 
-	Corner corners = index == 0
-					   ? Corner::TOP
-					   : (index == rows.size() - 1 ? Corner::BOTTOM
-												   : Corner::NONE);
+	Corner corners =
+		index == 0 ? Corner::TOP
+				   : (index == rows.size() - 1 ? Corner::BOTTOM : Corner::NONE);
 	if (rows.size() == 1)
 	{
 		corners = Corner::ALL;
 	}
 
-	if (is_selected)
-	{
-		theme->foreground.setFor(context);
-		fill_rounded_box(context,
-						 0,
-						 top,
-						 width,
-						 row_height(),
-						 corner_radius(),
-						 line_thin(),
-						 corners);
-		theme->highlight.setFor(context);
-	}
-	else
-	{
-		theme->background.setFor(context);
-	}
-	draw_rounded_box(context,
-					 0,
-					 top,
-					 width,
-					 row_height(),
-					 corner_radius(),
-					 is_selected ? line_thin() : line_very_thin(),
-					 corners);
+	const Rectangle<float> box(0, top, width, row_height());
+	fill_box(context,
+			 box,
+			 is_selected ? theme->accent_dim : theme->well,
+			 control_radius(),
+			 corners);
+	draw_well_frame(context, box, corners);
 
 	if (is_modulator)
 	{
@@ -404,71 +384,46 @@ void ModSourceList::draw_row(const GraphicsContext& context,
 		const Curve& curve = model.get_modulator(row.source.index).curve;
 		const size_t sample_count =
 			std::max<size_t>((size_t) thumbnail_width, 2);
-		std::vector<Point<float>> line(sample_count);
+		std::vector<Point<float>> points(sample_count);
 		for (size_t i = 0; i < sample_count; i++)
 		{
 			const float pos = (float) i / (sample_count - 1);
-			line[i].setX(thumbnail_left + pos * thumbnail_width);
-			line[i].setY(top + row_height() * (0.85f - 0.7f * curve.sample(pos)));
+			points[i].setX(thumbnail_left + pos * thumbnail_width);
+			points[i].setY(top
+						   + row_height() * (0.85f - 0.7f * curve.sample(pos)));
 		}
-		theme->highlight.setFor(context);
-		draw_line_string(context, line, px(1));
+		(is_selected ? theme->text : theme->accent).setFor(context);
+		draw_line_string(context, points, line());
 	}
 
-	Color(255, 255, 255).setFor(context);
-	const float row_label_size =
-		scaled_font_size(font_role::LABEL, window->get_ui_scale());
-	draw_text_clipped(context,
-					  row.label.c_str(),
-					  theme->font.c_str(),
-					  row_label_size,
-					  Anchor::LEFT_CENTER,
-					  px(6),
-					  top + row_height() * 0.5f,
-					  0,
-					  top,
-					  toggle_left(),
-					  row_height());
+	draw_label(context,
+			   row.label,
+			   font_role::SMALL,
+			   Rectangle<float>(px(metric::PADDING),
+								top,
+								toggle_left() - px(metric::PADDING),
+								row_height()),
+			   theme->text,
+			   Anchor::LEFT_CENTER);
 
 	// program toggle
-	const float toggle_top = top + row_height() * 0.2f;
-	const float toggle_height = row_height() * 0.6f;
-	if (is_armed)
-	{
-		set_armed_color(context, theme);
-		fill_rounded_box(context,
-						 toggle_left(),
-						 toggle_top,
-						 px(toggle_width),
-						 toggle_height,
-						 corner_radius(),
-						 line_very_thin());
-	}
-	else
-	{
-		theme->background.setFor(context);
-		draw_rounded_box(context,
-						 toggle_left(),
-						 toggle_top,
-						 px(toggle_width),
-						 toggle_height,
-						 corner_radius(),
-						 line_very_thin());
-	}
-	Color(255, 255, 255).setFor(context);
-	const float toggle_text_size =
-		scaled_font_size(font_role::CAPTION, window->get_ui_scale());
-	draw_text_clipped(context,
-					  "M",
-					  theme->font.c_str(),
-					  toggle_text_size,
-					  Anchor::CENTER,
-					  toggle_left() + px(toggle_width) * 0.5f,
-					  toggle_top + toggle_height * 0.5f,
-					  toggle_left(),
-					  toggle_top,
-					  px(toggle_width),
-					  toggle_height);
+	const Rectangle<float> toggle(
+		toggle_left(),
+		top
+			+ (row_height()
+			   - px(metric::CONTROL_HEIGHT - 2.0f * metric::CONTROL_INSET))
+				  * 0.5f,
+		px(toggle_width),
+		px(metric::CONTROL_HEIGHT - 2.0f * metric::CONTROL_INSET));
+	fill_box(context,
+			 toggle,
+			 is_armed ? theme->modulation : theme->raised,
+			 control_radius());
+	draw_label(context,
+			   "M",
+			   font_role::SMALL,
+			   toggle,
+			   is_armed ? theme->background : theme->text);
 }
 
 void ModSourceList::onDisplay()

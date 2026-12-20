@@ -108,8 +108,9 @@ Point<float> CurveEditor::from_pixels(const float px, const float py) const
 {
 	const float width = std::max(getWidth() - 2.0f * padding(), 1.0f);
 	const float height = std::max(getHeight() - 2.0f * padding(), 1.0f);
-	return Point<float>(std::clamp((px - padding()) / width, 0.0f, 1.0f),
-						std::clamp(1.0f - (py - padding()) / height, 0.0f, 1.0f));
+	return Point<float>(
+		std::clamp((px - padding()) / width, 0.0f, 1.0f),
+		std::clamp(1.0f - (py - padding()) / height, 0.0f, 1.0f));
 }
 
 float CurveEditor::snap(const float value, const uint32_t divisions) const
@@ -177,10 +178,11 @@ void CurveEditor::onDisplay()
 					 0,
 					 getWidth(),
 					 getHeight(),
-					 corner_radius(),
+					 control_radius(),
 					 0);
 
-	theme->background.setFor(context);
+	draw_well(context, bounds());
+	theme->border.setFor(context);
 	for (uint32_t x = 0; x <= grid_x; x++)
 	{
 		if (grid_x == 0)
@@ -188,8 +190,8 @@ void CurveEditor::onDisplay()
 			break;
 		}
 		const float px = to_pixels((float) x / grid_x, 0).getX();
-		Line<float> line(px, padding(), px, getHeight() - padding());
-		line.draw(context, line_very_thin());
+		Line<float> grid_line(px, padding(), px, getHeight() - padding());
+		grid_line.draw(context, this->line());
 	}
 	for (uint32_t y = 0; y <= grid_y; y++)
 	{
@@ -198,26 +200,17 @@ void CurveEditor::onDisplay()
 			break;
 		}
 		const float py = to_pixels(0, (float) y / grid_y).getY();
-		Line<float> line(padding(), py, getWidth() - padding(), py);
-		line.draw(context, line_very_thin());
+		Line<float> grid_line(padding(), py, getWidth() - padding(), py);
+		grid_line.draw(context, this->line());
 	}
 
 	if (!model.has_modulator(modulator_id))
 	{
-		Color(255, 255, 255).setFor(context);
-		const float text_size =
-			scaled_font_size(font_role::LABEL, window->get_ui_scale());
-		draw_text_clipped(context,
-						  "Add an envelope or LFO",
-						  theme->font.c_str(),
-						  text_size,
-						  Anchor::CENTER,
-						  getWidth() * 0.5f,
-						  getHeight() * 0.5f,
-						  0,
-						  0,
-						  getWidth(),
-						  getHeight());
+		draw_label(context,
+				   "Add an envelope or LFO",
+				   font_role::BODY,
+				   bounds(),
+				   theme->text_dim);
 	}
 	else
 	{
@@ -225,31 +218,34 @@ void CurveEditor::onDisplay()
 		{
 			const float sustain_x = curve.point(curve.get_sustain_index()).x;
 			const float px = to_pixels(sustain_x, 0).getX();
-			theme->foreground.setFor(context);
-			Line<float> line(px, padding(), px, getHeight() - padding());
-			line.draw(context, line_very_thin());
+			theme->border_strong.setFor(context);
+			Line<float> grid_line(px, padding(), px, getHeight() - padding());
+			grid_line.draw(context, this->line());
 		}
 
-		const size_t sample_count =
-			std::max<size_t>((size_t) std::max(getWidth() - 2.0f * padding(), 2.0f),
-							 2);
-		std::vector<Point<float>> line(sample_count);
+		const size_t sample_count = std::max<size_t>(
+			(size_t) std::max(getWidth() - 2.0f * padding(), 2.0f),
+			2);
+		std::vector<Point<float>> points(sample_count);
 		for (size_t i = 0; i < sample_count; i++)
 		{
 			const float pos = (float) i / (sample_count - 1);
-			line[i] = to_pixels(pos, curve.sample(pos));
+			points[i] = to_pixels(pos, curve.sample(pos));
 		}
-		theme->highlight.setFor(context);
-		draw_line_string(context, line, line_thin());
+		theme->accent.setFor(context);
+		draw_line_string(context, points, stroke());
 
 		// where the newest voice currently is
 		const float playhead = model.get_playhead(modulator_id);
 		if (playhead >= 0.0f)
 		{
 			const float px = to_pixels(std::min(playhead, 1.0f), 0).getX();
-			theme->secondary.setFor(context);
-			Line<float> playhead_line(px, padding(), px, getHeight() - padding());
-			playhead_line.draw(context, line_thin());
+			theme->modulation.setFor(context);
+			Line<float> playhead_line(px,
+									  padding(),
+									  px,
+									  getHeight() - padding());
+			playhead_line.draw(context, stroke());
 		}
 
 		for (size_t index = 0; index + 1 < curve.size(); index++)
@@ -257,19 +253,20 @@ void CurveEditor::onDisplay()
 			float x, y;
 			curve.segment_handle(index, x, y);
 			const Point<float> pos = to_pixels(x, y);
-			const bool is_active = index == drag_handle || index == hover_handle;
+			const bool is_active =
+				index == drag_handle || index == hover_handle;
 			const float radius = handle_radius() * (is_active ? 0.7f : 0.55f);
 
 			// (Circle::drawOutline leaves the last segment open)
 			Circle<float> disc(pos, radius, 32);
-			theme->foreground.setFor(context);
+			theme->raised.setFor(context);
 			disc.draw(context);
-			theme->highlight.setFor(context);
+			theme->accent.setFor(context);
 			Arc<float> ring(pos, radius, 0, 360, 64);
-			ring.draw(context, line_thin());
+			ring.draw(context, stroke());
 		}
 
-		theme->highlight.setFor(context);
+		theme->accent.setFor(context);
 		for (size_t index = 0; index < curve.size(); index++)
 		{
 			const Point<float> pos =
@@ -284,14 +281,7 @@ void CurveEditor::onDisplay()
 		}
 	}
 
-	theme->foreground.setFor(context);
-	draw_rounded_box(context,
-					 0,
-					 0,
-					 getWidth(),
-					 getHeight(),
-					 corner_radius(),
-					 line_very_thin());
+	draw_well_frame(context, bounds());
 }
 
 bool CurveEditor::onMouse(const MouseEvent& event)
@@ -397,7 +387,8 @@ bool CurveEditor::onMotion(const MotionEvent& event)
 
 	if (drag_point != Curve::npos)
 	{
-		const Point<float> pos = from_pixels(event.pos.getX(), event.pos.getY());
+		const Point<float> pos =
+			from_pixels(event.pos.getX(), event.pos.getY());
 		curve.move_point(drag_point,
 						 snap(pos.getX(), grid_x),
 						 snap(pos.getY(), grid_y));
@@ -406,7 +397,8 @@ bool CurveEditor::onMotion(const MotionEvent& event)
 	}
 	if (drag_handle != Curve::npos)
 	{
-		const Point<float> pos = from_pixels(event.pos.getX(), event.pos.getY());
+		const Point<float> pos =
+			from_pixels(event.pos.getX(), event.pos.getY());
 		curve.set_segment_handle(drag_handle, pos.getX(), pos.getY());
 		send();
 		return true;

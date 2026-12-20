@@ -24,9 +24,10 @@ namespace fmpire
 // The effects come after the voices, so there is no voice whose modulators
 // could drive their parameters. The chain has a playback state of its own for
 // every modulator instead (like one more voice that is always there): the
-// LFOs and envelopes restart when a key is pressed while no other key is held
-// and release when the last key is let go; velocity, key and poly aftertouch
-// are those of the newest note.
+// LFOs and envelopes restart with every new note and release when the last key
+// is let go; velocity, key and poly aftertouch are those of the newest note.
+// Like in the voices, a legato note (portamento gliding on) doesn't restart
+// them.
 //
 // The same modulation drives the global settings (TargetType::GLOBAL_PARAM):
 // the master volume is applied here, the portamento time is read from
@@ -50,8 +51,9 @@ public:
 	void reset(const Patch& patch);
 
 	// The notes that are played. Called from the MIDI handling of a block,
-	// before run(); the modulators react at the start of run().
-	void note_on(const int note, const float velocity);
+	// before run(); the modulators react at the start of run(). A legato note
+	// carries on the voice of a held key instead of starting one.
+	void note_on(const int note, const float velocity, const bool legato);
 	void note_off(const int note);
 	void all_notes_off();
 	void set_poly_pressure(const int note, const float pressure);

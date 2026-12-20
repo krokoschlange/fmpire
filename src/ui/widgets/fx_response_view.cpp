@@ -492,7 +492,7 @@ void FxResponseView::onDisplay()
 					 0,
 					 getWidth(),
 					 getHeight(),
-					 corner_radius(),
+					 control_radius(),
 					 0);
 
 	if (!bound || !model.has_slot(slot_id)
@@ -509,32 +509,32 @@ void FxResponseView::onDisplay()
 		return;
 	}
 
+	draw_well(context, bounds());
+
 	// grid: octave-ish frequency lines and a line every few dB
-	theme->background.setFor(context);
+	theme->border.setFor(context);
 	for (const float frequency :
 		 {50.0f, 100.0f, 200.0f, 500.0f, 1000.0f, 2000.0f, 5000.0f, 10000.0f})
 	{
 		const float x = area.x_of(frequency);
-		Line<float>(x, area.top, x, area.bottom)
-			.draw(context, line_very_thin());
+		Line<float>(x, area.top, x, area.bottom).draw(context, line());
 	}
 	for (float db = area.db_min; db <= area.db_max; db += area.db_step)
 	{
 		const float y = area.y_of(db);
 		if (std::fabs(db) < 0.01f)
 		{
-			theme->foreground.setFor(context);
+			theme->border_strong.setFor(context);
 		}
 		else
 		{
-			theme->background.setFor(context);
+			theme->border.setFor(context);
 		}
-		Line<float>(area.left, y, area.right, y)
-			.draw(context, line_very_thin());
+		Line<float>(area.left, y, area.right, y).draw(context, line());
 	}
 
-	Color(255, 255, 255).setFor(context);
-	const float caption_size = scaled_font_size(font_role::CAPTION, scale);
+	theme->text_dim.setFor(context);
+	const float caption_size = font_size(font_role::SMALL);
 	for (const float frequency : {100.0f, 1000.0f, 10000.0f})
 	{
 		const std::string text =
@@ -583,7 +583,7 @@ void FxResponseView::onDisplay()
 		std::max<size_t>(static_cast<size_t>(area.right - area.left) / 2, 2);
 	const auto draw_curve = [&](const float* values)
 	{
-		std::vector<Point<float>> line(point_count);
+		std::vector<Point<float>> points(point_count);
 		for (size_t index = 0; index < point_count; index++)
 		{
 			const float position =
@@ -593,20 +593,20 @@ void FxResponseView::onDisplay()
 				* std::pow(max_frequency / min_frequency, position);
 			const double gain =
 				std::max(response(settings.type, values, frequency), 1e-6);
-			line[index] = Point<float>(
+			points[index] = Point<float>(
 				area.left + position * (area.right - area.left),
 				area.y_of(static_cast<float>(20.0 * std::log10(gain))));
 		}
-		draw_line_string(context, line, line_thin());
+		draw_line_string(context, points, stroke());
 	};
 
 	// a bypassed effect is drawn dimmed
-	(settings.enabled ? theme->highlight : theme->foreground).setFor(context);
+	(settings.enabled ? theme->accent : theme->text_dim).setFor(context);
 	draw_curve(settings.values.data());
 
 	if (is_modulated)
 	{
-		theme->secondary.setFor(context);
+		theme->modulation.setFor(context);
 		draw_curve(modulated.data());
 	}
 
@@ -621,24 +621,14 @@ void FxResponseView::onDisplay()
 			(active ? active_handle_radius : handle_radius) * scale;
 
 		// a disc with an outline (a rounded box that is as round as it gets)
-		(active ? Color(255, 255, 255) : theme->highlight).setFor(context);
-		fill_rounded_box(context,
-						 handle.x - radius,
-						 handle.y - radius,
-						 2.0f * radius,
-						 2.0f * radius,
-						 radius,
-						 0);
-		(active ? theme->highlight : Color(255, 255, 255)).setFor(context);
-		draw_rounded_box(context,
-						 handle.x - radius,
-						 handle.y - radius,
-						 2.0f * radius,
-						 2.0f * radius,
-						 radius,
-						 line_very_thin() * 1.5f);
+		const Rectangle<float> disc(handle.x - radius,
+									handle.y - radius,
+									2.0f * radius,
+									2.0f * radius);
+		fill_box(context, disc, active ? theme->text : theme->accent, radius);
+		draw_frame(context, disc, active ? theme->accent : theme->text, radius);
 
-		(active ? Color(0, 0, 0) : Color(255, 255, 255)).setFor(context);
+		(active ? theme->background : theme->text).setFor(context);
 		draw_text_clipped(context,
 						  handle.label,
 						  theme->font.c_str(),
@@ -652,14 +642,7 @@ void FxResponseView::onDisplay()
 						  getHeight());
 	}
 
-	theme->foreground.setFor(context);
-	draw_rounded_box(context,
-					 0,
-					 0,
-					 getWidth(),
-					 getHeight(),
-					 corner_radius(),
-					 line_very_thin());
+	draw_well_frame(context, bounds());
 }
 
 } // namespace fmpire

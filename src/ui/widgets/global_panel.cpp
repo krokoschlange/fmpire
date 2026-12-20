@@ -48,9 +48,9 @@ GlobalPanel::GlobalPanel(Widget* parent, StateManager& state_mgr) :
 	add_column(0.34f, 0, 0);
 	add_column(0.32f, 0, 0);
 	add_column(0.34f, 0, 0);
-	add_row(0.3f, 0, 0);
-	add_row(0.28f, 0, 0);
-	add_row(0.42f, 0, 0);
+	add_row(1, 0, 0);
+	add_fixed_row(metric::CONTROL_HEIGHT, 0, 0);
+	add_row(1, 0, 0);
 
 	portamento_button = new Button(this);
 	portamento_button->set_toggle(true);

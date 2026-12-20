@@ -97,16 +97,15 @@ void TextEntry::onDisplay()
 
 	const GraphicsContext& context = getGraphicsContext();
 
-	theme->background.setFor(context);
-	draw_rounded_box(context,
-					 0,
-					 0,
-					 getWidth(),
-					 getHeight(),
-					 corner_radius(),
-					 line_very_thin());
+	const bool focused =
+		static_cast<FMpireUI*>(getTopLevelWidget())->get_focus() == this;
+	draw_well(context, bounds());
+	draw_frame(context,
+			   bounds(),
+			   focused ? theme->accent : theme->border,
+			   control_radius());
 
-	Color(255, 255, 255).setFor(context);
+	theme->text.setFor(context);
 	draw_text(context,
 			  get_text_utf8().c_str(),
 			  theme->font.c_str(),
@@ -122,12 +121,12 @@ void TextEntry::onDisplay()
 			px(5) - scroll_offset
 			+ get_text_advance(value.substr(0, cursor_position));
 
-		Color(1.0f, 1.0f, 1.0f).setFor(context);
+		theme->text.setFor(context);
 		Line<float> line(cursor_x,
 						 getHeight() * 0.125,
 						 cursor_x,
 						 getHeight() * 0.875);
-		line.draw(context, line_thin());
+		line.draw(context, stroke());
 	}
 }
 
@@ -153,14 +152,15 @@ bool TextEntry::onMouse(const MouseEvent& event)
 		for (uint32_t i = 1; i <= value.size(); i++)
 		{
 			float prev_width = text_width;
-			get_text_rect(context,
-						  converter.to_bytes(value.substr(0, i)).c_str(),
-						  theme->font.c_str(),
-						  scaled_font_size(font_role::BODY, window->get_ui_scale()),
-						  text_width,
-						  text_height,
-						  bearing_x,
-						  bearing_y);
+			get_text_rect(
+				context,
+				converter.to_bytes(value.substr(0, i)).c_str(),
+				theme->font.c_str(),
+				scaled_font_size(font_role::BODY, window->get_ui_scale()),
+				text_width,
+				text_height,
+				bearing_x,
+				bearing_y);
 
 			text_width += bearing_x;
 

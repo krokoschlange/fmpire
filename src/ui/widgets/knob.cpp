@@ -95,7 +95,8 @@ void Knob::on_modulation_changed()
 void Knob::on_route_meter_changed(const size_t slot)
 {
 	const RouteSettings* route = mod_model->get_route(slot);
-	if (route && route->target == mod_target && route->target_object == mod_object)
+	if (route && route->target == mod_target
+		&& route->target_object == mod_object)
 	{
 		repaint();
 	}
@@ -348,7 +349,7 @@ void Knob::draw_mod_range(const GraphicsContext& context,
 	const float low = std::clamp(value - down, 0.0f, 1.0f);
 	const float high = std::clamp(value + up, 0.0f, 1.0f);
 
-	theme->secondary.setFor(context);
+	theme->modulation.setFor(context);
 	Arc<float> range(getWidth() / 2,
 					 getHeight() / 2,
 					 radius * 1.25f,
@@ -364,18 +365,21 @@ void Knob::onDisplay()
 	const GraphicsContext& context(getGraphicsContext());
 
 	float radius = std::min(getWidth(), getHeight()) * 0.75 * 0.5;
+	// the same widths on every knob, whatever its size
+	const float arc_width = px(metric::KNOB_ARC);
+	const float ring_width = px(metric::KNOB_RING);
 
 	Arc<float> base(getWidth() / 2, getHeight() / 2, radius, 45, 315);
-	theme->background.setFor(context);
-	base.draw(context, radius * 0.07);
+	theme->hover.setFor(context);
+	base.draw(context, arc_width);
 
 	Arc<float> slider(getWidth() / 2,
 					  getHeight() / 2,
 					  radius,
 					  45,
 					  lerp(45, 315, value));
-	theme->highlight.setFor(context);
-	slider.draw(context, radius * 0.4);
+	theme->accent.setFor(context);
+	slider.draw(context, arc_width);
 
 	if (is_mod_mode())
 	{
@@ -384,16 +388,22 @@ void Knob::onDisplay()
 												  mod_object);
 		const RouteSettings* route = mod_model->get_route(slot);
 
-		theme->secondary.setFor(context);
-		Arc<float> ring(getWidth() / 2, getHeight() / 2, radius * 1.25f, 45, 315);
-		ring.draw(context, radius * 0.05f);
+		Color ring_color = theme->modulation;
+		ring_color.alpha = 0.4f;
+		ring_color.setFor(context, true);
+		Arc<float> ring(getWidth() / 2,
+						getHeight() / 2,
+						radius * 1.25f,
+						45,
+						315);
+		ring.draw(context, ring_width);
 
 		if (route)
 		{
 			float down = 0.0f;
 			float up = 0.0f;
 			add_route_extent(*route, down, up);
-			draw_mod_range(context, radius, down, up, radius * 0.18f);
+			draw_mod_range(context, radius, down, up, arc_width);
 		}
 	}
 	else if (mod_model)
@@ -415,33 +425,29 @@ void Knob::onDisplay()
 		}
 		if (modulated)
 		{
-			draw_mod_range(context, radius, down, up, radius * 0.05f);
-			const float live = mod_model->get_target_meter(mod_target, mod_object);
+			draw_mod_range(context, radius, down, up, ring_width);
+			const float live =
+				mod_model->get_target_meter(mod_target, mod_object);
 			if (std::fabs(live) > 0.001f)
 			{
 				draw_mod_range(context,
 							   radius,
 							   live < 0.0f ? -live : 0.0f,
 							   live > 0.0f ? live : 0.0f,
-							   radius * 0.18f);
+							   arc_width);
 			}
 		}
 	}
 
-	Color(255, 255, 255).setFor(context);
-	const float text_size =
-		scaled_font_size(font_role::LABEL, window->get_ui_scale());
-	draw_text_clipped(context,
-					  label.c_str(),
-					  theme->font.c_str(),
-					  text_size,
-					  Anchor::CENTER,
-					  getWidth() / 2,
-					  getHeight() - text_size * 0.5f,
-					  0,
-					  0,
-					  getWidth(),
-					  getHeight());
+	const float text_size = font_size(font_role::SMALL);
+	draw_label(context,
+			   label,
+			   font_role::SMALL,
+			   Rectangle<float>(0,
+								getHeight() - text_size * 1.2f,
+								getWidth(),
+								text_size * 1.2f),
+			   theme->text_dim);
 
 	if (irrelevant)
 	{

@@ -22,8 +22,7 @@ FMpire::FMpire() :
 	block_patch(nullptr),
 	held_key_count(0),
 	mono_voice(nullptr),
-	voices(init_array<Voice, FMPIRE_VOICE_COUNT>(
-		Voice(global_sources, this))),
+	voices(init_array<Voice, FMPIRE_VOICE_COUNT>(Voice(global_sources, this))),
 	current_bpm(120.0f),
 	fx_chain(global_sources),
 	fx_reset_pending(false),
@@ -513,7 +512,8 @@ void FMpire::build_patch(Patch& patch) const
 	static const Modulator no_modulator;
 
 	size_t modulator_count = modulator_shadows.size();
-	while (modulator_count > 0 && !modulator_shadows[modulator_count - 1].exists)
+	while (modulator_count > 0
+		   && !modulator_shadows[modulator_count - 1].exists)
 	{
 		modulator_count--;
 	}
@@ -533,8 +533,8 @@ void FMpire::build_patch(Patch& patch) const
 	patch.routes.resize(route_count);
 	for (size_t slot = 0; slot < route_count; slot++)
 	{
-		patch.routes[slot] = route_shadows[slot] ? make_route(*route_shadows[slot])
-												 : ModRoute();
+		patch.routes[slot] =
+			route_shadows[slot] ? make_route(*route_shadows[slot]) : ModRoute();
 	}
 
 	patch.globals = global_shadow;
@@ -661,7 +661,7 @@ float FMpire::getParameterValue(uint32_t index) const
 		return parameter_route_meter(index, meter_slot)
 				 ? route_meters[meter_slot].load(std::memory_order_relaxed)
 				 : playheads[index - FMPIRE_PLAYHEAD_BASE].load(
-					 std::memory_order_relaxed);
+					   std::memory_order_relaxed);
 	}
 	return global_sources.macros[index].load(std::memory_order_relaxed);
 }
@@ -721,8 +721,9 @@ String FMpire::getState(const char* key) const
 
 			const uint32_t id_value = id;
 			std::string section(MODULATOR_DATA_STRING);
-			section += encode_base64(reinterpret_cast<const uint8_t*>(&id_value),
-									 sizeof(id_value));
+			section +=
+				encode_base64(reinterpret_cast<const uint8_t*>(&id_value),
+							  sizeof(id_value));
 			section += shadow.settings.encode() + shadow.curve.encode();
 			data += String(section);
 		}
@@ -791,7 +792,8 @@ void FMpire::setState(const char* key, const char* value)
 			std::from_chars(key_view.data(),
 							key_view.data() + key_view.size(),
 							index);
-		if (res.ec != std::errc() || res.ptr == key_view.data() + key_view.size()
+		if (res.ec != std::errc()
+			|| res.ptr == key_view.data() + key_view.size()
 			|| index >= oscillator_states.size())
 		{
 			return;
@@ -919,7 +921,8 @@ void FMpire::publish_meters(const Patch& patch)
 		}
 	}
 
-	const size_t route_count = std::min(patch.routes.size(), route_meters.size());
+	const size_t route_count =
+		std::min(patch.routes.size(), route_meters.size());
 	for (size_t slot = 0; slot < route_meters.size(); slot++)
 	{
 		float offset = 0.0f;
@@ -1072,16 +1075,18 @@ void FMpire::on_note_on(const uint32_t offset,
 						const int note,
 						const float velocity)
 {
-	fx_chain.note_on(note, velocity);
-
 	remove_held_key(note);
 	held_keys[held_key_count++] = note;
 
 	// Portamento (legato): while another key is held, its voice goes on to
 	// the new note, gliding from where it is, instead of a new voice starting.
 	// After a gap there is no glide, the note starts like any other.
-	if (block_patch->globals.get(GlobalParam::PORTAMENTO_ENABLED) >= 0.5f
-		&& mono_voice && mono_voice->is_active() && !mono_voice->is_stopping())
+	const bool legato =
+		block_patch->globals.get(GlobalParam::PORTAMENTO_ENABLED) >= 0.5f
+		&& mono_voice && mono_voice->is_active() && !mono_voice->is_stopping();
+	fx_chain.note_on(note, velocity, legato);
+
+	if (legato)
 	{
 		glide_mono_voice(note);
 		return;
@@ -1111,8 +1116,7 @@ void FMpire::on_note_on(const uint32_t offset,
 			{
 				continue;
 			}
-			if (!victim
-				|| (candidate.is_stopping() && !victim->is_stopping())
+			if (!victim || (candidate.is_stopping() && !victim->is_stopping())
 				|| (candidate.is_stopping() == victim->is_stopping()
 					&& candidate.get_age() > victim->get_age()))
 			{

@@ -17,8 +17,8 @@ namespace fmpire
 {
 
 OscillatorSettings::OscillatorSettings(Widget* parent,
-		   const size_t osc_index,
-		   StateManager& state_mgr) :
+									   const size_t osc_index,
+									   StateManager& state_mgr) :
 	GridContainer(parent),
 	index(osc_index),
 	state_manager(state_mgr),
@@ -29,16 +29,16 @@ OscillatorSettings::OscillatorSettings(Widget* parent,
 {
 	state_manager.add(this, index);
 
-	add_row(3, theme->line_thin, 0);
+	add_fixed_row(metric::CONTROL_HEIGHT + metric::PADDING, metric::PADDING, 0);
 	add_row(12, 0, 0);
 	add_row(4, 0, 0);
 	add_row(4, 0, 0);
-	add_row(4, 0, theme->line_thin);
+	add_row(4, 0, metric::PADDING);
 
-	add_column(12, theme->line_thin, 0);
+	add_column(12, metric::PADDING, 0);
 	add_column(12, 0, 0);
 	add_column(12, 0, 0);
-	add_column(12, 0, theme->line_thin);
+	add_column(12, 0, metric::PADDING);
 
 	active_square = new AspectRatioContainer(this);
 	put(active_square, 0, 0);
@@ -67,8 +67,8 @@ OscillatorSettings::OscillatorSettings(Widget* parent,
 	volume->set_label("VOL");
 	volume->set_tooltip("Volume");
 	volume->set_mod_target(state_manager.get_modulation(),
-		TargetType::OSC_VOLUME,
-		index);
+						   TargetType::OSC_VOLUME,
+						   index);
 	put(volume, 2, 0);
 
 	wavetable_position = new Knob(this);
@@ -77,8 +77,8 @@ OscillatorSettings::OscillatorSettings(Widget* parent,
 	wavetable_position->set_label("WT");
 	wavetable_position->set_tooltip("Wavetable Position");
 	wavetable_position->set_mod_target(state_manager.get_modulation(),
-		TargetType::OSC_WT_POS,
-		index);
+									   TargetType::OSC_WT_POS,
+									   index);
 	put(wavetable_position, 2, 1);
 
 	detune = new Knob(this);
@@ -87,8 +87,8 @@ OscillatorSettings::OscillatorSettings(Widget* parent,
 	detune->set_label("DET");
 	detune->set_tooltip("Detune", -24, 48, " semi");
 	detune->set_mod_target(state_manager.get_modulation(),
-		TargetType::OSC_DETUNE,
-		index);
+						   TargetType::OSC_DETUNE,
+						   index);
 	put(detune, 2, 2);
 
 	pan = new Knob(this);
@@ -97,8 +97,8 @@ OscillatorSettings::OscillatorSettings(Widget* parent,
 	pan->set_label("PAN");
 	pan->set_tooltip("Pan", -1, 2);
 	pan->set_mod_target(state_manager.get_modulation(),
-		TargetType::OSC_PAN,
-		index);
+						TargetType::OSC_PAN,
+						index);
 	put(pan, 2, 3);
 
 	octave_offset = new IntEditor(this);
@@ -142,8 +142,8 @@ OscillatorSettings::OscillatorSettings(Widget* parent,
 	unison_detune->set_label("U DET");
 	unison_detune->set_tooltip("Unison Detune", 0, 1, "semi");
 	unison_detune->set_mod_target(state_manager.get_modulation(),
-		TargetType::OSC_UNISON_DETUNE,
-		index);
+								  TargetType::OSC_UNISON_DETUNE,
+								  index);
 	put(unison_detune, 4, 1);
 
 	unison_spread = new Knob(this);
@@ -151,8 +151,8 @@ OscillatorSettings::OscillatorSettings(Widget* parent,
 	unison_spread->set_label("U SPR");
 	unison_spread->set_tooltip("Unison Spread");
 	unison_spread->set_mod_target(state_manager.get_modulation(),
-		TargetType::OSC_UNISON_SPREAD,
-		index);
+								  TargetType::OSC_UNISON_SPREAD,
+								  index);
 	put(unison_spread, 4, 2);
 
 	unison_phase_random = new Knob(this);
@@ -271,7 +271,7 @@ void OscillatorSettings::on_release(Button* const button)
 }
 
 void OscillatorSettings::on_value_changed(IntEditor* const editor,
-			  const int value)
+										  const int value)
 {
 	std::string data;
 	std::string key;
@@ -363,9 +363,9 @@ void OscillatorSettings::on_selected(Selector* const selector,
 {
 	const uint32_t type = static_cast<uint32_t>(type_index);
 	wavetable_view->set_noise_type(type_index);
-	state_manager.set_state(create_key(KEY_OSC_NOISE_TYPE),
-							encode_base64(reinterpret_cast<const uint8_t*>(&type),
-										  sizeof(type)));
+	state_manager.set_state(
+		create_key(KEY_OSC_NOISE_TYPE),
+		encode_base64(reinterpret_cast<const uint8_t*>(&type), sizeof(type)));
 }
 
 std::string OscillatorSettings::create_key(const std::string& subkey)

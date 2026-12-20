@@ -189,22 +189,6 @@ void FxSlotList::onDisplay()
 
 	if (shown > 0)
 	{
-		if (dragged && drag_ghost)
-		{
-			// the line moves, and the window isn't cleared between frames, so
-			// start from a clean background (a bit in from the border of the
-			// scroll area)
-			const float inset = px(2);
-			Color(0, 0, 0).setFor(context);
-			fill_rounded_box(context,
-							 inset,
-							 inset,
-							 getWidth() - 2.0f * inset,
-							 getHeight() - 2.0f * inset,
-							 0,
-							 line_very_thin());
-		}
-
 		// the line where the dragged panel would be put: in front of the
 		// panel that is at the drop index once the dragged one is taken out
 		if (dragged && drag_ghost && shown > 1)
@@ -234,28 +218,21 @@ void FxSlotList::onDisplay()
 				before ? before->getAbsoluteY() - getAbsoluteY() - gap * 0.5f
 					   : last->getAbsoluteY() + last->getHeight()
 							 - getAbsoluteY() + gap * 0.5f;
-			theme->highlight.setFor(context);
+			theme->accent.setFor(context);
 			Line<float>(panel_margin * window->get_ui_scale(),
 						line_y,
 						getWidth() - panel_margin * window->get_ui_scale(),
 						line_y)
-				.draw(context, line_thick());
+				.draw(context, stroke());
 		}
 		return;
 	}
 
-	theme->foreground.setFor(context);
-	draw_text_clipped(context,
-					  "No effects yet. Add one with the buttons above.",
-					  theme->font.c_str(),
-					  scaled_font_size(font_role::BODY, window->get_ui_scale()),
-					  Anchor::CENTER,
-					  getWidth() / 2,
-					  getHeight() / 2,
-					  0,
-					  0,
-					  getWidth(),
-					  getHeight());
+	draw_label(context,
+			   "No effects yet. Add one with the buttons above.",
+			   font_role::BODY,
+			   bounds(),
+			   theme->text_dim);
 }
 
 void FxSlotList::onPositionChanged(const PositionChangedEvent& event)

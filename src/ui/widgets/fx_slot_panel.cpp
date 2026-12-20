@@ -16,7 +16,7 @@ namespace
 {
 // design sizes in pixels at UI scale 1
 constexpr size_t knob_columns = 8;
-constexpr float header_height = 30.0f;
+constexpr float header_height = 32.0f;
 constexpr float knob_size = 72.0f;
 constexpr float margin = 4.0f;
 constexpr float button_width = 44.0f;
@@ -31,7 +31,7 @@ constexpr float type_option_width = 66.0f;
 constexpr float selector_row_height = 56.0f;
 constexpr float selector_caption_y = 17.0f;
 constexpr float selector_top = 27.0f;
-constexpr float selector_height = 22.0f;
+constexpr float selector_height = metric::CONTROL_HEIGHT;
 // width of one option of a selector
 constexpr float option_width = 52.0f;
 
@@ -89,7 +89,7 @@ FxSlotPanel::FxSlotPanel(Widget* parent, StateManager& state_mgr) :
 		}
 	}
 	type_selector = new Selector(this);
-	type_selector->set_font_role(font_role::LABEL);
+	type_selector->set_font_role(font_role::SMALL);
 	for (const FxType type : type_choices)
 	{
 		type_selector->add_option(fx_type_info(type).short_name);
@@ -118,7 +118,7 @@ FxSlotPanel::FxSlotPanel(Widget* parent, StateManager& state_mgr) :
 	for (Ref<Selector>& selector : selectors)
 	{
 		selector = new Selector(this);
-		selector->set_font_role(font_role::LABEL);
+		selector->set_font_role(font_role::SMALL);
 		selector->set_callback(this);
 		selector->hide();
 	}
@@ -477,89 +477,49 @@ void FxSlotPanel::onDisplay()
 
 	if (blank)
 	{
-		// painted over, as the window isn't cleared between frames; what is
-		// left is an empty frame, where the panel was
-		Color(0, 0, 0).setFor(context);
-		fill_rounded_box(context,
-						 0,
-						 0,
-						 getWidth(),
-						 getHeight(),
-						 corner_radius(),
-						 line_very_thin());
-		theme->background.setFor(context);
-		draw_rounded_box(context,
-						 0,
-						 0,
-						 getWidth(),
-						 getHeight(),
-						 corner_radius(),
-						 line_very_thin());
+		// an empty frame, where the panel was
+		draw_frame(context, bounds(), theme->border, panel_radius());
 		return;
 	}
 
-	if (ghost)
-	{
-		// the window isn't painted over between frames, so what is behind the
-		// ghost would show through the parts of the panel that are empty
-		Color(0, 0, 0).setFor(context);
-		fill_rounded_box(context,
-						 0,
-						 0,
-						 getWidth(),
-						 getHeight(),
-						 corner_radius(),
-						 line_very_thin());
-	}
-
-	theme->background.setFor(context);
-	draw_rounded_box(context,
-					 0,
-					 0,
-					 getWidth(),
-					 getHeight(),
-					 corner_radius(),
-					 line_very_thin());
+	// opaque, so the ghost covers what is behind it
+	draw_panel(context, bounds());
 
 	// the grip: three bars
-	(dragging ? theme->highlight : theme->foreground).setFor(context);
+	(dragging ? theme->accent : theme->text_dim).setFor(context);
 	for (const float offset : {-4.0f, 0.0f, 4.0f})
 	{
 		const float y = (header_height * 0.5f + offset) * scale;
 		Line<float>(margin * 2 * scale, y, (grip_width - margin) * scale, y)
-			.draw(context, line_thin());
+			.draw(context, stroke());
 	}
 	if (dragging)
 	{
-		draw_rounded_box(context,
-						 0,
-						 0,
-						 getWidth(),
-						 getHeight(),
-						 corner_radius(),
-						 line_thin());
+		draw_frame(context,
+				   bounds(),
+				   theme->accent,
+				   panel_radius(),
+				   Corner::ALL,
+				   stroke());
 	}
 
-	Color(255, 255, 255).setFor(context);
-	const float text_size = scaled_font_size(font_role::HEADING, scale);
-	draw_text_clipped(context,
-					  title.c_str(),
-					  theme->font.c_str(),
-					  text_size,
-					  Anchor::LEFT_CENTER,
-					  (grip_width + 2.0f) * scale,
-					  header_height * 0.5f * scale,
-					  0,
-					  0,
-					  number_width * scale,
-					  header_height * scale);
+	draw_label(context,
+			   title,
+			   font_role::TITLE,
+			   Rectangle<float>((grip_width + 2.0f) * scale,
+								0,
+								(number_width - grip_width - 2.0f) * scale,
+								header_height * scale),
+			   theme->text,
+			   Anchor::LEFT_CENTER);
 
 	// a selector has no label of its own
 	if (!info)
 	{
 		return;
 	}
-	const float caption_size = scaled_font_size(font_role::CAPTION, scale);
+	const float caption_size = font_size(font_role::SMALL);
+	theme->text_dim.setFor(context);
 	const float cell_w =
 		(getWidth() - 2.0f * margin * scale) / static_cast<float>(knob_columns);
 	for (size_t index = 0; index < param_count; index++)
@@ -612,6 +572,8 @@ void FxSlotPanel::layout_children()
 	const int pad = ipx(margin);
 	const int button_w = ipx(button_width);
 	const int header_h = ipx(header_height);
+	const int control_h = ipx(metric::CONTROL_HEIGHT);
+	const int header_pad = (header_h - control_h) / 2;
 	const int cell = ipx(knob_size);
 	// the columns share the width of the panel, the rows have a fixed height
 	const int cell_w = std::max(1,
@@ -622,10 +584,10 @@ void FxSlotPanel::layout_children()
 	// the type selector after the number
 	type_selector->setAbsolutePos(getAbsoluteX() + pad
 									  + static_cast<int>(number_width * scale),
-								  getAbsoluteY() + pad);
+								  getAbsoluteY() + header_pad);
 	type_selector->setSize(
 		static_cast<int>(type_choices.size() * type_option_width * scale),
-		std::max(1, header_h - 2 * pad));
+		control_h);
 
 	response_view->setAbsolutePos(getAbsoluteX() + pad,
 								  getAbsoluteY() + header_h);
@@ -639,8 +601,8 @@ void FxSlotPanel::layout_children()
 								 static_cast<Button*>(enable_button)})
 	{
 		x -= button_w;
-		button->setAbsolutePos(x, getAbsoluteY() + pad);
-		button->setSize(button_w, std::max(1, header_h - 2 * pad));
+		button->setAbsolutePos(x, getAbsoluteY() + header_pad);
+		button->setSize(button_w, control_h);
 		x -= pad;
 	}
 
@@ -660,9 +622,7 @@ void FxSlotPanel::layout_children()
 		const int selector_y =
 			selector_row ? cell_y + static_cast<int>(selector_top * scale)
 						 : cell_y + cell * 4 / 10;
-		const int selector_h = selector_row
-								 ? static_cast<int>(selector_height * scale)
-								 : cell * 3 / 10;
+		const int selector_h = static_cast<int>(selector_height * scale);
 		selectors[index]->setAbsolutePos(cell_x + pad, selector_y);
 		selectors[index]->setSize(
 			std::max(1,

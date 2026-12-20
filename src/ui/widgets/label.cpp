@@ -27,28 +27,30 @@ void Label::onDisplay()
 
 	const GraphicsContext& context = getGraphicsContext();
 
-	float line_width = line_thin();
-	theme->foreground.setFor(context);
-	draw_rounded_box(context,
-					 0,
-					 0,
-					 getWidth(),
-					 getHeight(),
-					 corner_radius(),
-					 line_width);
-	Color(255, 255, 255).setFor(context);
-	const float text_size = scaled_font_size(font_role::TITLE, window->get_ui_scale());
-	draw_text_clipped(context,
-					  text.c_str(),
-					  theme->font.c_str(),
-					  text_size,
-					  Anchor::CENTER,
-					  getWidth() / 2,
-					  getHeight() / 2,
-					  0,
-					  0,
-					  getWidth(),
-					  getHeight());
+	if (caption)
+	{
+		draw_label(context,
+				   text,
+				   font_role::SMALL,
+				   Rectangle<float>(px(5), 0, getWidth() - px(5), getHeight()),
+				   theme->text_dim,
+				   Anchor::LEFT_CENTER,
+				   true);
+		return;
+	}
+	draw_label(context, text, font_role_size, bounds(), theme->text);
+}
+
+void Label::set_font_role(const float role_size)
+{
+	font_role_size = role_size;
+	repaint();
+}
+
+void Label::set_caption(const bool is_caption)
+{
+	caption = is_caption;
+	repaint();
 }
 
 } // namespace fmpire

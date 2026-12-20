@@ -32,7 +32,6 @@ WaveformEditor::WaveformEditor(Widget* parent,
 {
 	make_editable_button = new Button(this);
 	make_editable_button->set_text("Make editable");
-	make_editable_button->set_drawing_normal_bg(true);
 	make_editable_button->set_callback(this);
 	make_editable_button->setVisible(false);
 }
@@ -80,34 +79,35 @@ void WaveformEditor::onDisplay()
 					 0,
 					 getWidth(),
 					 getHeight(),
-					 corner_radius(),
+					 control_radius(),
 					 0);
 
-	theme->background.setFor(context);
-	Line<float> line(0, getHeight() / 2, getWidth(), getHeight() / 2);
-	line.draw(context, line_very_thin());
+	draw_well(context, bounds());
+	theme->border.setFor(context);
+	Line<float> line;
 
 	for (uint32_t x = 0; x <= grid_x; x++)
 	{
 		float line_pos = (float) getWidth() / grid_x * x;
 		line = Line<float>(line_pos, 0, line_pos, getHeight());
-		line.draw(context, line_very_thin());
+		line.draw(context, this->line());
 	}
 
 	for (uint32_t y = 0; y <= grid_y; y++)
 	{
 		float line_pos = (float) getHeight() / grid_y * y;
 		line = Line<float>(0, line_pos, getWidth(), line_pos);
-		line.draw(context, line_very_thin());
+		line.draw(context, this->line());
 	}
+
+	theme->border_strong.setFor(context);
+	line = Line<float>(0, getHeight() / 2, getWidth(), getHeight() / 2);
+	line.draw(context, this->line());
 
 	const bool read_only = is_read_only();
 	if (read_only)
 	{
-		Color hatch_color = theme->foreground;
-		hatch_color.alpha = 0.5f;
-		hatch_color.setFor(context, true);
-		fill_hatch(context, 0, 0, getWidth(), getHeight(), px(10), px(1.5f));
+		draw_hatch(context, bounds());
 	}
 
 	std::vector<float> samples;
@@ -123,9 +123,9 @@ void WaveformEditor::onDisplay()
 
 	if (selection)
 	{
-		Color fg_alpha = theme->foreground;
-		fg_alpha.alpha = 0.5;
-		fg_alpha.setFor(context, true);
+		Color selection_color = theme->accent;
+		selection_color.alpha = 0.25f;
+		selection_color.setFor(context, true);
 
 		float start =
 			(float) selection->get_start() / waveform->get_width() * getWidth();
@@ -194,15 +194,15 @@ void WaveformEditor::onDisplay()
 			selection_box.draw(context);
 		}
 
-		theme->highlight.setFor(context);
+		theme->accent.setFor(context);
 		Line<float> line(start, 0, start, getHeight());
-		line.draw(context, line_very_thin());
+		line.draw(context, this->line());
 
 		line = Line<float>(end, 0, end, getHeight());
-		line.draw(context, line_very_thin());
+		line.draw(context, this->line());
 	}
 
-	theme->highlight.setFor(context);
+	theme->accent.setFor(context);
 	for (size_t sample = 1; sample < samples.size(); sample++)
 	{
 		float x0 = (float) (sample - 1) / (samples.size() - 1);
@@ -212,55 +212,36 @@ void WaveformEditor::onDisplay()
 		float y0 = getHeight() / 2 - samples[sample - 1] * getHeight() / 2;
 		float y1 = getHeight() / 2 - samples[sample] * getHeight() / 2;
 		line = Line<float>(x0, y0, x1, y1);
-		line.draw(context, line_thin());
+		line.draw(context, stroke());
 	}
 
 	if (read_only)
 	{
 		const float bar_height = banner_height();
-		Color bar_color = theme->background;
+		Color bar_color = theme->surface;
 		bar_color.alpha = 0.9f;
-		bar_color.setFor(context, true);
-		fill_rounded_box(context,
-						 0,
-						 0,
-						 getWidth(),
-						 bar_height,
-						 corner_radius(),
-						 0,
-						 Corner::TOP);
+		fill_box(context,
+				 Rectangle<float>(0, 0, getWidth(), bar_height),
+				 bar_color,
+				 control_radius(),
+				 Corner::TOP);
 
 		const std::string text =
 			std::string("Interpolated (")
 			+ interpolation_type_name(waveform->get_interpolation())
-			+ "): follows its neighbouring waveforms, not editable";
+			+ "): follows its neighbours, not editable";
 		const float text_width =
 			std::max(0.0f, getWidth() - button_width() - px(16));
-		const float text_size =
-			scaled_font_size(font_role::HEADING, window->get_ui_scale());
 
-		Color(255, 255, 255).setFor(context);
-		draw_text_clipped(context,
-						  text.c_str(),
-						  theme->font.c_str(),
-						  text_size,
-						  Anchor::LEFT_CENTER,
-						  px(8),
-						  bar_height * 0.5f,
-						  0,
-						  0,
-						  text_width + px(8),
-						  bar_height);
+		draw_label(context,
+				   text,
+				   font_role::BODY,
+				   Rectangle<float>(px(8), 0, text_width, bar_height),
+				   theme->text,
+				   Anchor::LEFT_CENTER);
 	}
 
-	theme->foreground.setFor(context);
-	draw_rounded_box(context,
-					 0,
-					 0,
-					 getWidth(),
-					 getHeight(),
-					 corner_radius(),
-					 line_very_thin());
+	draw_well_frame(context, bounds());
 }
 
 bool WaveformEditor::onMouse(const MouseEvent& event)
@@ -390,7 +371,7 @@ void WaveformEditor::onResize(const ResizeEvent& event)
 
 float WaveformEditor::banner_height() const
 {
-	return px(28);
+	return px(metric::CONTROL_HEIGHT + 8);
 }
 
 float WaveformEditor::button_width() const
@@ -440,12 +421,11 @@ void WaveformEditor::update_delete_button()
 	else if (delete_button == nullptr)
 	{
 		delete_button = new Button(this);
-		delete_button->set_text("—");
-		delete_button->set_drawing_normal_bg(true);
+		delete_button->set_text("–");
 		delete_button->set_callback(this);
 	}
 
-	float button_size = px(11);
+	float button_size = px(metric::CONTROL_HEIGHT);
 
 	float selection_end =
 		(float) selection->get_end() / waveform->get_width() * getWidth();
@@ -485,7 +465,7 @@ void WaveformEditor::on_waveform_updated(bool update_dsp, bool notify_callback)
 }
 
 void WaveformEditor::on_part_edited(WaveformPartEditor* const editor,
-								   WaveformPart* const new_part)
+									WaveformPart* const new_part)
 {
 	if (!waveform)
 	{

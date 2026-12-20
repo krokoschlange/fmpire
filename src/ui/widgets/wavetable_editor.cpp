@@ -35,9 +35,13 @@ WavetableEditor::WavetableEditor(Widget* parent, StateManager& state_mgr) :
 	add_row(1, 0, 0);
 	add_row(2, 0, 0);
 	add_row(12, 0, 0);
-	add_fixed_row(36, 0, 0); // grid-config toolbar, between canvas and harmonic editor
+	add_fixed_row(metric::CONTROL_HEIGHT + 2 * metric::PANEL_INSET,
+				  0,
+				  0); // grid-config toolbar, between canvas and harmonic editor
 	add_row(8, 0, 0);
-	add_row(2, 0, 0);
+	add_fixed_row(metric::CONTROL_HEIGHT + metric::GAP + metric::PANEL_INSET,
+				  metric::GAP,
+				  0); // add waveform
 
 	add_column(2, 0, 0);
 	add_column(2, 0, 0);
@@ -45,30 +49,35 @@ WavetableEditor::WavetableEditor(Widget* parent, StateManager& state_mgr) :
 	add_column(4, 0, 0);
 
 	left_column = new GridContainer(this);
-	left_column->add_row(1, 0, 0);    // oscillator selector
-	left_column->add_row(5, 8, 0);   // tools panel
-	left_column->add_row(4, 8, 0); // part panel
-	left_column->add_row(6, 8, 0);   // bulk-ops panel
-	left_column->add_row(0, 8, 0);    // spacer
+	// panels as high as their rows of controls, the last one takes the rest
+	for (const float control_rows : {1.0f, 5.0f, 4.0f}) // osc, tools, part
+	{
+		left_column->add_fixed_row(control_rows * metric::CONTROL_HEIGHT
+									   + 2 * metric::PANEL_INSET,
+								   0,
+								   0);
+	}
+	left_column->add_row(1, 0, 0); // bulk-ops panel
 	left_column->add_column(1, 0, 0);
 	put(left_column, 0, 0, 8, 2);
 
-	oscillator_selector = new IntEditor(left_column);
+	oscillator_border = new Border(left_column);
+	oscillator_selector = new IntEditor(oscillator_border);
 	oscillator_selector->set_limits(1, FMPIRE_OSC_COUNT);
 	oscillator_selector->set_default_value(1);
 	oscillator_selector->set_label("OSC");
-	oscillator_selector->set_label_position(IntEditor::LabelPosition::LEFT);
+	oscillator_selector->set_label_position(IntEditor::LabelPosition::LEFT,
+											metric::LABEL_PROPORTION);
 	oscillator_selector->set_tooltip("Oscillator");
 	oscillator_selector->set_callback(this);
-	left_column->put(oscillator_selector, 0, 0);
+	left_column->put(oscillator_border, 0, 0);
 
 	tools_panel_border = new Border(left_column);
 	tools_panel_grid = new GridContainer(tools_panel_border);
-	tools_panel_grid->add_row(2, 0, 0);
-	tools_panel_grid->add_row(1, 0, 0);
-	tools_panel_grid->add_row(1, 0, 0);
-	tools_panel_grid->add_row(1, 0, 0);
-	tools_panel_grid->add_row(1, 0, 0);
+	for (size_t row = 0; row < 5; row++)
+	{
+		tools_panel_grid->add_fixed_row(metric::CONTROL_HEIGHT, 0, 0);
+	}
 	tools_panel_grid->add_column(1, 0, 0);
 	tools_panel_grid->add_column(1, 0, 0);
 	left_column->put(tools_panel_border, 1, 0);
@@ -76,8 +85,8 @@ WavetableEditor::WavetableEditor(Widget* parent, StateManager& state_mgr) :
 	tool_selector = new Selector(tools_panel_grid);
 	tool_selector->add_option("Free");
 	tool_selector->add_option("Line");
-	tool_selector->add_option("Half Sine");
-	tool_selector->add_option("Quarter Sine");
+	tool_selector->add_option("Sin 1/2");
+	tool_selector->add_option("Sin 1/4");
 	tool_selector->set_callback(this);
 	tools_panel_grid->put(tool_selector, 0, 0, 1, 2);
 
@@ -113,15 +122,16 @@ WavetableEditor::WavetableEditor(Widget* parent, StateManager& state_mgr) :
 
 	part_panel_border = new Border(left_column);
 	part_panel_grid = new GridContainer(part_panel_border);
-	part_panel_grid->add_row(3, 2, 3);
-	part_panel_grid->add_row(7, 0, 2);
-	part_panel_grid->add_column(1, 2, 2);
+	part_panel_grid->add_fixed_row(metric::CONTROL_HEIGHT, 0, 0);
+	part_panel_grid->add_fixed_row(3 * metric::CONTROL_HEIGHT, 0, 0);
+	part_panel_grid->add_column(1, 0, 0);
 	left_column->put(part_panel_border, 2, 0);
 
 	part_selector = new IntEditor(part_panel_grid);
 	part_selector->set_limits(-1, std::numeric_limits<int>::max());
 	part_selector->set_label("Part #");
-	part_selector->set_label_position(IntEditor::LabelPosition::LEFT);
+	part_selector->set_label_position(IntEditor::LabelPosition::LEFT,
+									  metric::LABEL_PROPORTION);
 	part_selector->set_callback(this);
 	part_panel_grid->put(part_selector, 0, 0);
 
@@ -151,10 +161,16 @@ WavetableEditor::WavetableEditor(Widget* parent, StateManager& state_mgr) :
 
 	put(waveform_scoll, 0, 3, 7, 1);
 
-	waveform_add_button = new Button(this);
+	// level with the button at the bottom of the panel in the left column
+	waveform_add_grid = new GridContainer(this);
+	waveform_add_grid->add_row(1, 0, metric::PANEL_INSET);
+	waveform_add_grid->add_column(1, 0, 0);
+	put(waveform_add_grid, 7, 3);
+
+	waveform_add_button = new Button(waveform_add_grid);
 	waveform_add_button->set_text("+");
 	waveform_add_button->set_callback(this);
-	put(waveform_add_button, 7, 3);
+	waveform_add_grid->put(waveform_add_button, 0, 0);
 
 	grid_toolbar_border = new Border(this);
 	grid_toolbar_grid = new GridContainer(grid_toolbar_border);
@@ -837,7 +853,9 @@ void WavetableEditor::onDisplay()
 
 	uint32_t wt_width, wt_height;
 	wavetable->get_size(wt_width, wt_height);
-	waveform_scoll->set_scroll_area(0, waveform_selector->get_box_height() * wt_height);
+	waveform_scoll->set_scroll_area(0,
+									waveform_selector->get_box_height()
+										* wt_height);
 
 	uint32_t harmonic_count = 128;
 	if (waveform_editor->get_selected_part()
@@ -849,7 +867,8 @@ void WavetableEditor::onDisplay()
 				->get_harmonics()
 				.size();
 	}
-	harmonic_scroll->set_scroll_area(harmonic_editor->get_box_width() * harmonic_count,
+	harmonic_scroll->set_scroll_area(harmonic_editor->get_box_width()
+										 * harmonic_count,
 									 0);
 }
 

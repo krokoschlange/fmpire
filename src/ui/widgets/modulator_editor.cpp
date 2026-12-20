@@ -17,7 +17,7 @@ ModulatorEditor::ModulatorEditor(Widget* parent, StateManager& state_mgr) :
 	// left: source list with Add/Remove underneath
 	list_column = new GridContainer(this);
 	list_column->add_row(1, 0, 0);
-	list_column->add_row(0.1f, 0, 0);
+	list_column->add_fixed_row(metric::CONTROL_HEIGHT, 0, 0);
 	list_column->add_column(1, 0, 0);
 	put(list_column, 0, 0);
 

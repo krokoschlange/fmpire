@@ -18,7 +18,7 @@ ModulationMatrix::ModulationMatrix(Widget* parent, StateManager& state_mgr) :
 	type(0),
 	refreshing(false)
 {
-	add_fixed_row(34, 0, 0);
+	add_fixed_row(metric::CONTROL_HEIGHT + metric::GAP, 0, metric::GAP);
 	add_row(12, 0, 0);
 	add_column(1, 0, 0);
 
@@ -44,6 +44,7 @@ ModulationMatrix::ModulationMatrix(Widget* parent, StateManager& state_mgr) :
 
 	Ref<Label> corner = new Label(matrix_grid);
 	corner->set_text("M\\C");
+	corner->set_font_role(font_role::BODY);
 	matrix_grid->put(corner, 0, 0);
 	labels.push_back(corner);
 
@@ -51,11 +52,13 @@ ModulationMatrix::ModulationMatrix(Widget* parent, StateManager& state_mgr) :
 	{
 		Ref<Label> carrier_label = new Label(matrix_grid);
 		carrier_label->set_text("C" + std::to_string(osc + 1));
+		carrier_label->set_font_role(font_role::BODY);
 		matrix_grid->put(carrier_label, 0, osc + 1);
 		labels.push_back(carrier_label);
 
 		Ref<Label> modulator_label = new Label(matrix_grid);
 		modulator_label->set_text("M" + std::to_string(osc + 1));
+		modulator_label->set_font_role(font_role::BODY);
 		matrix_grid->put(modulator_label, osc + 1, 0);
 		labels.push_back(modulator_label);
 	}

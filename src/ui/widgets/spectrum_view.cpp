@@ -62,32 +62,25 @@ void SpectrumView::onDisplay()
 
 	const GraphicsContext& context = getGraphicsContext();
 
-	theme->background.setFor(context);
-	draw_rounded_box(context,
-					 0,
-					 0,
-					 getWidth(),
-					 getHeight(),
-					 corner_radius(),
-					 line_very_thin());
-
 	clip_rounded_box(context,
 					 0,
 					 0,
 					 getWidth(),
 					 getHeight(),
-					 corner_radius(),
+					 control_radius(),
 					 0);
 
-	Line<float> line(0, getHeight() * 0.5, getWidth(), getHeight() * 0.5);
-	line.draw(context, line_very_thin());
+	draw_well(context, bounds());
+	theme->border_strong.setFor(context);
+	Line<float>(0, getHeight() * 0.5, getWidth(), getHeight() * 0.5)
+		.draw(context, line());
 
 	uint32_t box_count = std::min<uint32_t>(amplitude.size(), 128);
 	float box_width = (float) getWidth() / box_count;
 
 	for (uint32_t i = 0; i < box_count; i++)
 	{
-		theme->highlight.setFor(context);
+		theme->accent.setFor(context);
 		Rectangle<float> rect(i * box_width,
 							  getHeight() * 0.5 * (1 - amplitude[i]),
 							  box_width,
@@ -107,6 +100,8 @@ void SpectrumView::onDisplay()
 			rect.draw(context);
 		}
 	}
+
+	draw_well_frame(context, bounds());
 }
 
 } // namespace fmpire

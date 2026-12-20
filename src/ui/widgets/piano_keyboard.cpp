@@ -26,7 +26,13 @@ struct BlackKey
 	int semitone;
 };
 
-constexpr BlackKey BLACK_KEYS[] = {{0, 1}, {1, 3}, {3, 6}, {4, 8}, {5, 10}};
+constexpr BlackKey BLACK_KEYS[] = {
+	{0,  1},
+	{1,  3},
+	{3,  6},
+	{4,  8},
+	{5, 10}
+};
 
 constexpr float BLACK_KEY_WIDTH = 0.6f;
 constexpr float BLACK_KEY_HEIGHT = 0.62f;
@@ -45,23 +51,25 @@ struct ComputerKey
 // White keys on the home row, black keys on the row above. Keys are matched by
 // the character they produce, so 'y' and 'z' both play the same note to cover
 // QWERTY and QWERTZ layouts, where those two swap places.
-constexpr ComputerKey COMPUTER_KEYS[] = {{'a', 0},
-										 {'w', 1},
-										 {'s', 2},
-										 {'e', 3},
-										 {'d', 4},
-										 {'f', 5},
-										 {'t', 6},
-										 {'g', 7},
-										 {'y', 8},
-										 {'z', 8},
-										 {'h', 9},
-										 {'u', 10},
-										 {'j', 11},
-										 {'k', 12},
-										 {'o', 13},
-										 {'l', 14},
-										 {'p', 15}};
+constexpr ComputerKey COMPUTER_KEYS[] = {
+	{'a',  0},
+	{'w',  1},
+	{'s',  2},
+	{'e',  3},
+	{'d',  4},
+	{'f',  5},
+	{'t',  6},
+	{'g',  7},
+	{'y',  8},
+	{'z',  8},
+	{'h',  9},
+	{'u', 10},
+	{'j', 11},
+	{'k', 12},
+	{'o', 13},
+	{'l', 14},
+	{'p', 15}
+};
 
 // keys that belong to the host or the window system rather than the piano
 constexpr uint SHORTCUT_MODIFIERS =
@@ -189,26 +197,27 @@ void PianoKeyboard::onDisplay()
 
 	const GraphicsContext& context = getGraphicsContext();
 
-	const float line_width = line_very_thin();
-	const float radius = corner_radius();
+	// the keys are told apart by a line of the window behind them
+	const float line_width = line();
+	const float radius = control_radius();
 	const float white_width = white_key_width();
 	const float height = getHeight();
 
 	for (int white_idx = 0; white_idx < WHITE_KEY_COUNT; white_idx++)
 	{
-		const int semitone = WHITE_KEY_SEMITONES[white_idx
-												 % WHITE_KEYS_PER_OCTAVE];
+		const int semitone =
+			WHITE_KEY_SEMITONES[white_idx % WHITE_KEYS_PER_OCTAVE];
 		const int note =
 			lowest_note() + (white_idx / WHITE_KEYS_PER_OCTAVE) * 12 + semitone;
 		const float left = white_idx * white_width;
 
 		if (is_sounding(note))
 		{
-			theme->highlight.setFor(context);
+			theme->accent.setFor(context);
 		}
 		else
 		{
-			Color(230, 230, 230).setFor(context);
+			theme->key_white.setFor(context);
 		}
 		fill_rounded_box(context,
 						 left,
@@ -219,7 +228,7 @@ void PianoKeyboard::onDisplay()
 						 line_width,
 						 Corner::BOTTOM);
 
-		theme->foreground.setFor(context);
+		theme->background.setFor(context);
 		draw_rounded_box(context,
 						 left,
 						 0,
@@ -231,23 +240,21 @@ void PianoKeyboard::onDisplay()
 
 		if (semitone == 0)
 		{
-			Color(60, 60, 60).setFor(context);
-			draw_text_clipped(context,
-							  ("C"
-							   + std::to_string(octave
-												+ white_idx
-													  / WHITE_KEYS_PER_OCTAVE))
-								  .c_str(),
-							  theme->font.c_str(),
-							  scaled_font_size(font_role::LABEL,
-											   window->get_ui_scale()),
-							  Anchor::BOTTOM_CENTER,
-							  left + white_width / 2,
-							  height - line_width - px(3),
-							  left,
-							  0,
-							  white_width,
-							  height);
+			theme->surface.setFor(context);
+			draw_text_clipped(
+				context,
+				("C"
+				 + std::to_string(octave + white_idx / WHITE_KEYS_PER_OCTAVE))
+					.c_str(),
+				theme->font.c_str(),
+				scaled_font_size(font_role::SMALL, window->get_ui_scale()),
+				Anchor::BOTTOM_CENTER,
+				left + white_width / 2,
+				height - line_width - px(3),
+				left,
+				0,
+				white_width,
+				height);
 		}
 	}
 
@@ -264,11 +271,11 @@ void PianoKeyboard::onDisplay()
 
 			if (is_sounding(note))
 			{
-				theme->highlight.setFor(context);
+				theme->accent.setFor(context);
 			}
 			else
 			{
-				Color(25, 25, 25).setFor(context);
+				theme->key_black.setFor(context);
 			}
 			fill_rounded_box(context,
 							 center - black_width / 2,
@@ -279,7 +286,7 @@ void PianoKeyboard::onDisplay()
 							 line_width,
 							 Corner::BOTTOM);
 
-			theme->foreground.setFor(context);
+			theme->background.setFor(context);
 			draw_rounded_box(context,
 							 center - black_width / 2,
 							 0,

@@ -24,49 +24,27 @@ void ImageButton::onDisplay()
 
 	const GraphicsContext& context = getGraphicsContext();
 
-	bool draw_bg = false;
-	switch (state)
-	{
-	case State::DISABLED:
-	case State::NORMAL:
-		break;
-	case State::HOVER:
-		draw_bg = true;
-		theme->foreground.setFor(context);
-		break;
-	case State::PRESS:
-		draw_bg = true;
-		theme->highlight.setFor(context);
-		break;
-	}
-	float line_width = line_thin();
-	if (draw_bg)
-	{
-		fill_rounded_box(context,
-						 0,
-						 0,
-						 getWidth(),
-						 getHeight(),
-						 corner_radius(),
-						 line_width);
-	}
-
+	ControlState look = ControlState::IDLE;
 	Image* img = nullptr;
 	switch (state)
 	{
 	case State::DISABLED:
+		look = ControlState::DISABLED;
 		img = disabled_image;
 		break;
 	case State::NORMAL:
 		img = normal_image;
 		break;
 	case State::HOVER:
+		look = ControlState::HOVER;
 		img = hover_image;
 		break;
 	case State::PRESS:
+		look = ControlState::ACTIVE;
 		img = press_image;
 		break;
 	}
+	draw_control(context, bounds(), look);
 
 	if (img == nullptr && normal_image != nullptr)
 	{
@@ -80,44 +58,12 @@ void ImageButton::onDisplay()
 	}
 	else
 	{
-		Color(255, 255, 255).setFor(context);
-		const float text_size = scaled_font_size(font_role::BODY, window->get_ui_scale());
-		draw_text_clipped(context,
-						  text.c_str(),
-						  theme->font.c_str(),
-						  text_size,
-						  Anchor::CENTER,
-						  getWidth() / 2,
-						  getHeight() / 2,
-						  0,
-						  0,
-						  getWidth(),
-						  getHeight());
+		draw_label(context,
+				   text,
+				   font_role::BODY,
+				   bounds(),
+				   state == State::DISABLED ? theme->text_dim : theme->text);
 	}
-
-	switch (state)
-	{
-	case State::DISABLED:
-		theme->background.setFor(context);
-		break;
-	case State::NORMAL:
-		theme->foreground.setFor(context);
-		break;
-	case State::HOVER:
-		theme->highlight.setFor(context);
-		break;
-	case State::PRESS:
-		theme->highlight.setFor(context);
-		break;
-	}
-
-	draw_rounded_box(context,
-					 0,
-					 0,
-					 getWidth(),
-					 getHeight(),
-					 corner_radius(),
-					 line_width);
 }
 
 } // namespace fmpire

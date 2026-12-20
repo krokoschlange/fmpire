@@ -83,6 +83,7 @@ protected:
 private:
 	Ref<GridContainer> left_column;
 
+	Ref<Border> oscillator_border;
 	Ref<Border> tools_panel_border;
 	Ref<GridContainer> tools_panel_grid;
 
@@ -99,6 +100,7 @@ private:
 	Ref<WaveformEditor> waveform_editor;
 	Ref<ScrollContainer> waveform_scoll;
 	Ref<WaveformSelector> waveform_selector;
+	Ref<GridContainer> waveform_add_grid;
 	Ref<Button> waveform_add_button;
 	Ref<SpectrumView> spectrum_view;
 	Ref<IntEditor> part_selector;

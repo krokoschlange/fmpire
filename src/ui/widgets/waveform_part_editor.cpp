@@ -11,9 +11,9 @@ namespace fmpire
 WaveformPartEditor::WaveformPartEditor(Widget* parent) :
 	GridContainer(parent)
 {
-	add_row(3, 0, 3);
-	add_row(2, 0, 0);
-	add_row(2, 0, 0);
+	add_fixed_row(metric::CONTROL_HEIGHT, 0, 0);
+	add_fixed_row(metric::CONTROL_HEIGHT, 0, 0);
+	add_fixed_row(metric::CONTROL_HEIGHT, 0, 0);
 
 	add_column(1, 0, 0);
 

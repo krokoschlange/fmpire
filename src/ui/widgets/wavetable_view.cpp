@@ -24,9 +24,9 @@ WavetableView::WavetableView(Widget* parent,
 	state_manager(state_mgr)
 {
 	// a strip at the top for the edit button / the noise type selector
-	add_column(1, 7, 0);
-	add_fixed_column(57, 0, 7);
-	add_fixed_row(30, 7, 1);
+	add_column(1, 5, 0);
+	add_fixed_column(55, 0, 5);
+	add_fixed_row(metric::CONTROL_HEIGHT + 5, 5, 0);
 	add_row(1, 0, 0);
 
 	edit_button = new Button(this);
@@ -66,7 +66,8 @@ void WavetableView::set_noise(const bool noise_mode)
 
 void WavetableView::set_noise_type(const int type)
 {
-	noise_type = static_cast<size_t>(std::clamp<int>(type, 0, noise_type_count - 1));
+	noise_type =
+		static_cast<size_t>(std::clamp<int>(type, 0, noise_type_count - 1));
 	noise_selector->select(static_cast<int>(noise_type));
 	repaint();
 }
@@ -93,9 +94,9 @@ void WavetableView::on_route_meter_changed(const size_t slot)
 
 float WavetableView::current_pos() const
 {
-	const float offset = state_manager.get_modulation().get_target_meter(
-		TargetType::OSC_WT_POS,
-		index);
+	const float offset =
+		state_manager.get_modulation().get_target_meter(TargetType::OSC_WT_POS,
+														index);
 	return std::clamp(wavetable_pos + offset, 0.0f, 1.0f);
 }
 
@@ -140,40 +141,32 @@ void WavetableView::onDisplay()
 	clip();
 
 	const GraphicsContext& context = getGraphicsContext();
-	float radius = corner_radius();
-	float line_width = line_very_thin();
 	const float position = current_pos();
+
+	draw_well(context, bounds());
 
 	if (noise)
 	{
-		// no waveform: paint over the one that was drawn before (the window
-		// isn't cleared between frames), hatch what is left of the view and
-		// write the kind of noise in the thin line of the waveforms
-		Color(0, 0, 0).setFor(context);
-		fill_rounded_box(context, 0, 0, getWidth(), getHeight(), radius, line_width);
-
-		Color hatch_color = theme->foreground;
-		hatch_color.alpha = 0.25f;
-		hatch_color.setFor(context, true);
-		fill_hatch(context,
-				   px(1),
-				   px(1),
-				   getWidth() - px(2),
-				   getHeight() - px(2),
-				   px(8),
-				   px(1));
+		// no waveform: hatch the view and write the kind of noise in the thin
+		// line of the waveforms
+		draw_hatch(context, bounds());
 
 		const char* name = noise_type_names[noise_type];
 		const float area_top = px(30);
 		const float area_height = getHeight() - area_top;
 		float font_size = area_height * 0.45f;
 		float text_width, text_height;
-		get_text_rect(context, name, theme->font.c_str(), font_size, text_width, text_height);
+		get_text_rect(context,
+					  name,
+					  theme->font.c_str(),
+					  font_size,
+					  text_width,
+					  text_height);
 		if (text_width > getWidth() * 0.85f)
 		{
 			font_size *= getWidth() * 0.85f / text_width;
 		}
-		theme->highlight.setFor(context);
+		theme->accent.setFor(context);
 		draw_text(context,
 				  name,
 				  theme->font.c_str(),
@@ -182,11 +175,11 @@ void WavetableView::onDisplay()
 				  getWidth() * 0.5f,
 				  area_top + area_height * 0.5f,
 				  true,
-				  line_width);
+				  line());
 	}
 	else if (single)
 	{
-		theme->highlight.setFor(context);
+		theme->accent.setFor(context);
 		draw_waveform(context,
 					  wavetable,
 					  position,
@@ -194,15 +187,15 @@ void WavetableView::onDisplay()
 					  0,
 					  getWidth(),
 					  getHeight(),
-					  line_very_thin());
+					  stroke());
 	}
 	else
 	{
 		size_t w, h;
 		wavetable.get_size(w, h);
 
-		Color alpha_bg = theme->highlight;
-		alpha_bg.alpha = 0.5;
+		Color alpha_bg = theme->accent;
+		alpha_bg.alpha = 0.35f;
 		alpha_bg.setFor(context, true);
 		for (size_t pos = 0; pos < h; pos++)
 		{
@@ -216,10 +209,10 @@ void WavetableView::onDisplay()
 						  y,
 						  getWidth() * 0.7,
 						  getHeight() * 0.5,
-						  line_very_thin());
+						  line());
 		}
 
-		theme->highlight.setFor(context);
+		theme->accent.setFor(context);
 		draw_waveform(context,
 					  wavetable,
 					  position,
@@ -227,17 +220,10 @@ void WavetableView::onDisplay()
 					  (1 - position) * getHeight() * 0.5,
 					  getWidth() * 0.7,
 					  getHeight() * 0.5,
-					  line_very_thin());
+					  stroke());
 	}
 
-	theme->background.setFor(context);
-	draw_rounded_box(context,
-					 0,
-					 0,
-					 getWidth(),
-					 getHeight(),
-					 radius,
-					 line_width);
+	draw_well_frame(context, bounds());
 }
 
 bool WavetableView::onMouse(const MouseEvent& event)

@@ -28,11 +28,12 @@ void OscillatorState::rebuild_wavetable()
 	wavetable_creator.get_size(width, height);
 
 	std::shared_ptr<Wavetable> table = std::make_shared<Wavetable>();
-	table->update(width, height, wavetable_creator.create_wavetable());
+	table->update(width, height, wavetable_creator.create_wavetable(), true);
 	wavetable = std::move(table);
 }
 
-void OscillatorState::set_state(const std::string_view& key, std::string_view& state)
+void OscillatorState::set_state(const std::string_view& key,
+								std::string_view& state)
 {
 	if (key == KEY_EVERYTHING)
 	{
@@ -99,7 +100,9 @@ void OscillatorState::set_state(const std::string_view& key, std::string_view& s
 	}
 	else if (key == KEY_OSC_PAN)
 	{
-		decode_base64(state, reinterpret_cast<uint8_t*>(&params.pan), sizeof(params.pan));
+		decode_base64(state,
+					  reinterpret_cast<uint8_t*>(&params.pan),
+					  sizeof(params.pan));
 	}
 	else if (key == KEY_OSC_NOTE_SHIFT)
 	{
@@ -154,7 +157,8 @@ void OscillatorState::set_state(const std::string_view& key, std::string_view& s
 			return;
 		}
 		rest.remove_prefix(res.ptr - rest.data() + 1);
-		res = std::from_chars(rest.data(), rest.data() + rest.size(), modulator);
+		res =
+			std::from_chars(rest.data(), rest.data() + rest.size(), modulator);
 		if (res.ec != std::errc() || modulator >= FMPIRE_OSC_COUNT)
 		{
 			return;
@@ -184,8 +188,9 @@ void OscillatorState::set_state(const std::string_view& key, std::string_view& s
 	{
 		uint32_t type = 0;
 		decode_base64(state, reinterpret_cast<uint8_t*>(&type), sizeof(type));
-		params.noise_type =
-			type < noise_type_count ? static_cast<NoiseType>(type) : NoiseType::WHITE;
+		params.noise_type = type < noise_type_count
+							  ? static_cast<NoiseType>(type)
+							  : NoiseType::WHITE;
 	}
 }
 
@@ -197,26 +202,32 @@ std::string OscillatorState::get_state() const
 	data += params.active ? "1" : "0";
 	data += encode_base64(reinterpret_cast<const uint8_t*>(&params.volume),
 						  sizeof(params.volume));
-	data += encode_base64(reinterpret_cast<const uint8_t*>(&params.wavetable_position),
-						  sizeof(params.wavetable_position));
+	data += encode_base64(
+		reinterpret_cast<const uint8_t*>(&params.wavetable_position),
+		sizeof(params.wavetable_position));
 	data += encode_base64(reinterpret_cast<const uint8_t*>(&params.detune),
 						  sizeof(params.detune));
-	data += encode_base64(reinterpret_cast<const uint8_t*>(&params.pan), sizeof(params.pan));
+	data += encode_base64(reinterpret_cast<const uint8_t*>(&params.pan),
+						  sizeof(params.pan));
 	data += encode_base64(reinterpret_cast<const uint8_t*>(&params.note_shift),
 						  sizeof(params.note_shift));
-	data += encode_base64(reinterpret_cast<const uint8_t*>(&params.phase_offset),
-						  sizeof(params.phase_offset));
-	data += encode_base64(reinterpret_cast<const uint8_t*>(&params.phase_random),
-						  sizeof(params.phase_random));
+	data +=
+		encode_base64(reinterpret_cast<const uint8_t*>(&params.phase_offset),
+					  sizeof(params.phase_offset));
+	data +=
+		encode_base64(reinterpret_cast<const uint8_t*>(&params.phase_random),
+					  sizeof(params.phase_random));
 	data += encode_base64(reinterpret_cast<const uint8_t*>(&params.unison_size),
 						  sizeof(params.unison_size));
-	data += encode_base64(reinterpret_cast<const uint8_t*>(&params.unison_detune),
-						  sizeof(params.unison_detune));
-	data += encode_base64(reinterpret_cast<const uint8_t*>(&params.unison_spread),
-						  sizeof(params.unison_spread));
 	data +=
-		encode_base64(reinterpret_cast<const uint8_t*>(&params.unison_phase_random),
-					  sizeof(params.unison_phase_random));
+		encode_base64(reinterpret_cast<const uint8_t*>(&params.unison_detune),
+					  sizeof(params.unison_detune));
+	data +=
+		encode_base64(reinterpret_cast<const uint8_t*>(&params.unison_spread),
+					  sizeof(params.unison_spread));
+	data += encode_base64(
+		reinterpret_cast<const uint8_t*>(&params.unison_phase_random),
+		sizeof(params.unison_phase_random));
 
 	const uint32_t noise_type = static_cast<uint32_t>(params.noise_type);
 	data += NOISE_DATA_STRING;

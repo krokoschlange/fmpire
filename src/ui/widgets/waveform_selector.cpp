@@ -79,8 +79,6 @@ void WaveformSelector::onDisplay()
 	clip();
 
 	const GraphicsContext& context = getGraphicsContext();
-	float radius = corner_radius();
-	float line_width = line_thin();
 	float drawable_width = getWidth();
 	if (wavetable)
 	{
@@ -89,7 +87,7 @@ void WaveformSelector::onDisplay()
 		wavetable->get_size(w, h);
 		float box_height = get_box_height();
 
-		std::vector<Point<float>> line(drawable_width);
+		std::vector<Point<float>> points(drawable_width);
 
 		for (size_t pos = 0; pos < h; pos++)
 		{
@@ -97,84 +95,38 @@ void WaveformSelector::onDisplay()
 							   ? Corner::TOP
 							   : (pos == h - 1 ? Corner::BOTTOM : Corner::NONE);
 
+			const Rectangle<float> row(0,
+									   pos * box_height,
+									   getWidth(),
+									   box_height);
 			if (dragging >= 0 && pos == static_cast<size_t>(dragging))
 			{
-				// the row that is being dragged is blanked out: only what is
-				// painted over is gone, as the window isn't cleared between
-				// frames. Its delete button is hidden.
-				Color(0, 0, 0).setFor(context);
-				fill_rounded_box(context,
-								 0,
-								 pos * box_height,
-								 getWidth(),
-								 box_height,
-								 corner_radius(),
-								 line_thin(),
-								 corners);
-
-				theme->background.setFor(context);
-				draw_rounded_box(context,
-								 0,
-								 pos * box_height,
-								 getWidth(),
-								 box_height,
-								 corner_radius(),
-								 line_very_thin(),
-								 corners);
+				// the row that is being dragged is left empty; its delete
+				// button is hidden
+				draw_well_frame(context, row, corners);
 				continue;
 			}
-			if (selected == pos)
-			{
-				theme->foreground.setFor(context);
-				fill_rounded_box(context,
-								 0,
-								 pos * box_height,
-								 getWidth(),
-								 box_height,
-								 corner_radius(),
-								 line_thin(),
-								 corners);
-
-				theme->highlight.setFor(context);
-				draw_rounded_box(context,
-								 0,
-								 pos * box_height,
-								 getWidth(),
-								 box_height,
-								 corner_radius(),
-								 line_thin(),
-								 corners);
-			}
-			else
-			{
-				theme->background.setFor(context);
-				draw_rounded_box(context,
-								 0,
-								 pos * box_height,
-								 getWidth(),
-								 box_height,
-								 corner_radius(),
-								 line_very_thin(),
-								 corners);
-			}
+			const bool is_selected = selected == pos;
+			fill_box(context,
+					 row,
+					 is_selected ? theme->accent_dim : theme->well,
+					 control_radius(),
+					 corners);
+			draw_well_frame(context, row, corners);
 
 			const bool interpolated =
 				wavetable_creator && wavetable_creator->is_interpolated(pos);
 
-			// derived waveforms can't be edited: hatch them and dim the curve
-			Color curve_color = theme->highlight;
+			// derived waveforms can't be edited: hatch them and dim the curve.
+			// on the selected row the accent wouldn't stand out
+			Color curve_color = is_selected ? theme->text : theme->accent;
 			if (interpolated)
 			{
-				Color hatch_color = theme->foreground;
-				hatch_color.alpha = 0.6f;
-				hatch_color.setFor(context, true);
-				fill_hatch(context,
-						   px(1),
-						   pos * box_height + px(1),
-						   getWidth() - px(2),
-						   box_height - px(2),
-						   px(6),
-						   px(1));
+				draw_hatch(context,
+						   Rectangle<float>(px(1),
+											pos * box_height + px(1),
+											getWidth() - px(2),
+											box_height - px(2)));
 				curve_color.alpha = 0.6f;
 			}
 
@@ -188,58 +140,47 @@ void WaveformSelector::onDisplay()
 				float phase = (float) smpl / drawable_width;
 				float val = wavetable->sample(rel_pos, phase, false, false);
 				val = 1 - val * 0.5 - 0.5;
-				line[smpl].setX(smpl);
-				line[smpl].setY((pos + val) * box_height);
+				points[smpl].setX(smpl);
+				points[smpl].setY((pos + val) * box_height);
 			}
 
 			curve_color.setFor(context, true);
-			draw_line_string(context, line, px(1));
+			draw_line_string(context, points, line());
 
-			Color(255, 255, 255).setFor(context);
-			const float index_text_size =
-				scaled_font_size(font_role::LABEL, window->get_ui_scale());
-			draw_text_clipped(context,
-							  std::to_string(pos + 1).c_str(),
-							  theme->font.c_str(),
-							  index_text_size,
-							  Anchor::LEFT_CENTER,
-							  px(5),
-							  ((pos + 0.5f) * box_height),
-							  0,
-							  pos * box_height,
-							  getWidth(),
-							  box_height);
+			draw_label(context,
+					   std::to_string(pos + 1),
+					   font_role::SMALL,
+					   Rectangle<float>(px(metric::PADDING),
+										pos * box_height,
+										getWidth() - px(metric::PADDING),
+										box_height),
+					   theme->text,
+					   Anchor::LEFT_CENTER);
 
 			if (interpolated)
 			{
-				Color tag_color(255, 255, 255);
-				tag_color.alpha = 0.7f;
-				tag_color.setFor(context, true);
-				const float tag_text_size =
-					scaled_font_size(font_role::CAPTION, window->get_ui_scale());
-				draw_text_clipped(context,
-								  "INTERP",
-								  theme->font.c_str(),
-								  tag_text_size,
-								  Anchor::RIGHT_CENTER,
-								  getWidth() - box_height * 0.5 - px(12),
-								  ((pos + 0.5f) * box_height),
-								  0,
-								  pos * box_height,
-								  getWidth(),
-								  box_height);
+				draw_label(context,
+						   "INTERP",
+						   font_role::SMALL,
+						   Rectangle<float>(
+							   0,
+							   pos * box_height,
+							   getWidth() - px(metric::CONTROL_HEIGHT + 10),
+							   box_height),
+						   theme->text_dim,
+						   Anchor::RIGHT_CENTER);
 			}
 		}
 
 		if (dragging >= 0)
 		{
-			Line<float> line(0,
-							 drop_index * get_box_height(),
-							 getWidth(),
-							 drop_index * get_box_height());
+			Line<float> drop_line(0,
+								  drop_index * get_box_height(),
+								  getWidth(),
+								  drop_index * get_box_height());
 
-			theme->highlight.setFor(context);
-			line.draw(context, line_thin());
+			theme->accent.setFor(context);
+			drop_line.draw(context, stroke());
 		}
 	}
 
@@ -288,7 +229,8 @@ bool WaveformSelector::onMotion(const MotionEvent& event)
 	{
 		float dx = event.pos.getX() - last_mouse_pos.getX();
 		float dy = event.pos.getY() - last_mouse_pos.getY();
-		if (dx * dx + dy * dy < WAVEFORM_DRAG_THRESHOLD * WAVEFORM_DRAG_THRESHOLD)
+		if (dx * dx + dy * dy
+			< WAVEFORM_DRAG_THRESHOLD * WAVEFORM_DRAG_THRESHOLD)
 		{
 			return FMpireWidget::onMotion(event);
 		}
@@ -371,15 +313,15 @@ void WaveformSelector::update_delete_button_visibility()
 void WaveformSelector::update_delete_button_positions()
 {
 	const float box_size = get_box_height();
+	const float button_size = px(metric::CONTROL_HEIGHT);
 	for (size_t i = 0; i < delete_buttons.size(); i++)
 	{
 		delete_buttons[i]->setAbsolutePos(
 			getAbsolutePos()
-			+ Point<int>(getWidth() - px(5) - box_size * 0.5,
-						 box_size * (0.25 + i)));
-		delete_buttons[i]->setWidth(box_size * 0.5);
-		delete_buttons[i]->setHeight(box_size * 0.5);
-		delete_buttons[i]->set_drawing_normal_bg(true);
+			+ Point<int>(getWidth() - px(5) - button_size,
+						 box_size * (i + 0.5f) - button_size * 0.5f));
+		delete_buttons[i]->setWidth(button_size);
+		delete_buttons[i]->setHeight(button_size);
 	}
 }
 
@@ -405,20 +347,13 @@ void WaveformDragAndDrop::onDisplay()
 					 0,
 					 getWidth(),
 					 getHeight(),
-					 corner_radius(),
+					 control_radius(),
 					 0);
 
-	theme->background.setFor(context);
-	fill_rounded_box(context,
-					 0,
-					 0,
-					 getWidth(),
-					 getHeight(),
-					 corner_radius(),
-					 line_very_thin());
+	draw_well(context, bounds());
 
 	size_t drawable_width = getWidth();
-	std::vector<Point<float>> line(drawable_width);
+	std::vector<Point<float>> points(drawable_width);
 
 	size_t wt_width, wt_height;
 	wavetable->get_size(wt_width, wt_height);
@@ -434,36 +369,24 @@ void WaveformDragAndDrop::onDisplay()
 		float phase = (float) smpl / drawable_width;
 		float val = wavetable->sample(rel_pos, phase, false, false);
 		val = 1 - val * 0.5 - 0.5;
-		line[smpl].setX(smpl);
-		line[smpl].setY(val * getHeight());
+		points[smpl].setX(smpl);
+		points[smpl].setY(val * getHeight());
 	}
 
-	theme->highlight.setFor(context);
-	draw_line_string(context, line, px(1));
+	theme->accent.setFor(context);
+	draw_line_string(context, points, line());
 
-	Color(255, 255, 255).setFor(context);
-	const float index_text_size =
-		scaled_font_size(font_role::LABEL, window->get_ui_scale());
-	draw_text_clipped(context,
-					  std::to_string(waveform_idx + 1).c_str(),
-					  theme->font.c_str(),
-					  index_text_size,
-					  Anchor::LEFT_CENTER,
-					  px(5),
-					  (0.5f * getHeight()),
-					  0,
-					  0,
-					  getWidth(),
-					  getHeight());
+	draw_label(context,
+			   std::to_string(waveform_idx + 1),
+			   font_role::SMALL,
+			   Rectangle<float>(px(metric::PADDING),
+								0,
+								getWidth() - px(metric::PADDING),
+								getHeight()),
+			   theme->text,
+			   Anchor::LEFT_CENTER);
 
-	theme->foreground.setFor(context);
-	draw_rounded_box(context,
-					 0,
-					 0,
-					 getWidth(),
-					 getHeight(),
-					 corner_radius(),
-					 line_thin());
+	draw_frame(context, bounds(), theme->accent, control_radius());
 }
 
 bool WaveformDragAndDrop::onMotion(const MotionEvent& event)

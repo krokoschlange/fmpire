@@ -122,6 +122,10 @@ void FMpireUI::uiFileBrowserSelected(const char* filename)
 
 void FMpireUI::onDisplay()
 {
+	// the window isn't cleared between frames otherwise, and what a widget no
+	// longer draws would stay on screen
+	ThemeCollection::themes[0].background.setFor(getGraphicsContext());
+	Rectangle<double>(0, 0, getWidth(), getHeight()).draw(getGraphicsContext());
 }
 
 bool FMpireUI::onMouse(const MouseEvent& event)
@@ -156,10 +160,11 @@ bool FMpireUI::onMotion(const MotionEvent& event)
 	if (FMpireWidget* const grab = get_mouse_grab())
 	{
 		MotionEvent grabbed = event;
-		grabbed.pos = Point<double>(event.absolutePos.getX() - grab->getAbsoluteX()
-										+ grab->getMargin().getX(),
-									event.absolutePos.getY() - grab->getAbsoluteY()
-										+ grab->getMargin().getY());
+		grabbed.pos =
+			Point<double>(event.absolutePos.getX() - grab->getAbsoluteX()
+							  + grab->getMargin().getX(),
+						  event.absolutePos.getY() - grab->getAbsoluteY()
+							  + grab->getMargin().getY());
 		if (grab->handle_grabbed_motion(grabbed))
 		{
 			return true;

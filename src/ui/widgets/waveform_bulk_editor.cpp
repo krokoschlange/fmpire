@@ -10,7 +10,7 @@ namespace fmpire
 
 namespace
 {
-constexpr float LABEL_PROPORTION = 0.3f;
+using metric::LABEL_PROPORTION;
 } // namespace
 
 WaveformBulkEditor::WaveformBulkEditor(Widget* parent,
@@ -22,10 +22,11 @@ WaveformBulkEditor::WaveformBulkEditor(Widget* parent,
 	wav_amount_is_count(false),
 	selected_morph_type(0)
 {
-	add_row(1, 2, 3);
-	add_row(2, 0, 0);
-	add_row(1, 0, 2);
-	add_column(1, 2, 2);
+	add_fixed_row(metric::CONTROL_HEIGHT, 0, 0);
+	add_fixed_row(4 * metric::CONTROL_HEIGHT, 0, 0);
+	add_row(1, 0, 0);                            // nothing
+	add_fixed_row(metric::CONTROL_HEIGHT, 0, 0); // add, at the bottom
+	add_column(1, 0, 0);
 
 	op_selector = new Selector(this);
 	op_selector->add_option("Math");
@@ -40,12 +41,13 @@ WaveformBulkEditor::WaveformBulkEditor(Widget* parent,
 	math_group->add_row(1, 0, 0);
 	math_group->add_row(1, 0, 0);
 	math_group->add_row(1, 0, 0);
-	math_group->add_column(1, 0, 0);
-	math_group->add_column(2, 0, 0);
+	math_group->add_column(metric::LABEL_PROPORTION, 0, 0);
+	math_group->add_column(1 - metric::LABEL_PROPORTION, 0, 0);
 	put(math_group, 1, 0);
 
 	math_function_label = new Label(math_group);
 	math_function_label->set_text("f(x,y)=");
+	math_function_label->set_caption(true);
 	math_group->put(math_function_label, 0, 0);
 
 	math_function_editor = new TextEntry(math_group);
@@ -133,10 +135,11 @@ WaveformBulkEditor::WaveformBulkEditor(Widget* parent,
 	morph_amount_editor->set_label("Amount");
 
 	morph_type_selector = new Selector(morph_group);
-	morph_type_selector->add_option("Crossfade");
-	morph_type_selector->add_option("Spectral");
-	morph_type_selector->add_option("Spectral (0 fund.)");
-	morph_type_selector->add_option("Spectral (0 all)");
+	morph_type_selector->add_option("Fade");
+	morph_type_selector->add_option("Spec");
+	morph_type_selector->add_option("0 Fund");
+	morph_type_selector->add_option("0 All");
+	morph_type_selector->set_font_role(font_role::SMALL);
 	morph_type_selector->set_callback(this);
 	morph_group->put(morph_type_selector, 2, 0);
 	morph_type_selector->select(0, false);
@@ -144,7 +147,7 @@ WaveformBulkEditor::WaveformBulkEditor(Widget* parent,
 	add_button = new Button(this);
 	add_button->set_text("Add");
 	add_button->set_callback(this);
-	put(add_button, 2, 0);
+	put(add_button, 3, 0);
 
 	op_selector->select(0, false);
 	update_group_visibility();

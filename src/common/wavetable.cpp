@@ -1,5 +1,6 @@
 #include "wavetable.h"
 
+#include "FftRealPair.hpp"
 #include "utils.h"
 #include <algorithm>
 #include <cmath>
@@ -13,7 +14,10 @@ Wavetable::Wavetable() :
 	height(0),
 	stride(1),
 	width_float(0.0f),
-	last_phase(0)
+	last_phase(0),
+	level_size(0),
+	last_level(0),
+	harmonics_float(0.0f)
 {
 }
 
@@ -81,13 +85,19 @@ void Wavetable::get_size(size_t& w, size_t& h) const
 	h = height;
 }
 
-void Wavetable::update(uint32_t w, uint32_t h, std::vector<float>&& d)
+void Wavetable::update(uint32_t w,
+					   uint32_t h,
+					   std::vector<float>&& d,
+					   bool band_limit)
 {
 	width = w;
 	height = h;
 	stride = static_cast<size_t>(w) + 1;
 	width_float = static_cast<float>(w);
 	last_phase = w > 0 ? w - 1 : 0;
+	level_size = stride * h;
+	last_level = 0;
+	harmonics_float = static_cast<float>(w / 2);
 
 	if (w == 0 || h == 0 || d.size() < static_cast<size_t>(w) * h)
 	{
@@ -95,13 +105,62 @@ void Wavetable::update(uint32_t w, uint32_t h, std::vector<float>&& d)
 		return;
 	}
 
-	data.resize(stride * h);
+	// down to the level with only the fundamental
+	if (band_limit)
+	{
+		while ((w / 2) >> (last_level + 1) > 0)
+		{
+			last_level++;
+		}
+	}
+
+	data.resize(level_size * (last_level + 1));
 	for (size_t y = 0; y < h; y++)
 	{
 		const float* const source = d.data() + y * w;
 		float* const target = data.data() + y * stride;
 		std::copy(source, source + w, target);
 		target[w] = source[0];
+	}
+
+	if (last_level > 0)
+	{
+		build_levels();
+	}
+}
+
+void Wavetable::build_levels()
+{
+	std::vector<double> spectrum_real, spectrum_imag, real, imag;
+	for (size_t y = 0; y < height; y++)
+	{
+		const float* const source = data.data() + y * stride;
+		spectrum_real.assign(source, source + width);
+		spectrum_imag.assign(width, 0.0);
+		Fft::transform(spectrum_real, spectrum_imag);
+
+		for (size_t level = 1; level <= last_level; level++)
+		{
+			// the harmonics that stay, and their mirror images
+			const size_t harmonics = (width / 2) >> level;
+			real = spectrum_real;
+			imag = spectrum_imag;
+			std::fill(real.begin() + harmonics + 1,
+					  real.end() - harmonics,
+					  0.0);
+			std::fill(imag.begin() + harmonics + 1,
+					  imag.end() - harmonics,
+					  0.0);
+			Fft::inverseTransform(real, imag);
+
+			float* const target = data.data() + level * level_size + y * stride;
+			for (size_t x = 0; x < width; x++)
+			{
+				// the inverse transform doesn't scale
+				target[x] = static_cast<float>(real[x] / width);
+			}
+			target[width] = target[0];
+		}
 	}
 }
 

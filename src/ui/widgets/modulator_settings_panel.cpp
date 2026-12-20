@@ -45,17 +45,21 @@ ModulatorSettingsPanel::ModulatorSettingsPanel(
 	beats_numerator(1),
 	beats_denominator(4)
 {
-	add_row(4, 0, 0); // shape
-	add_row(3, 0, 0);  // timing
-	add_row(2, 0, 0);  // grid
+	add_row(1, 0, 0); // shape
+	add_fixed_row(3 * metric::CONTROL_HEIGHT + 2 * metric::PANEL_INSET,
+				  0,
+				  0); // timing
+	add_fixed_row(2 * metric::CONTROL_HEIGHT + 2 * metric::PANEL_INSET,
+				  0,
+				  0); // grid
 	add_column(1, 0, 0);
 
 	// Shape
 	shape_border = new Border(this);
 	shape_grid = new GridContainer(shape_border);
+	shape_grid->add_fixed_row(metric::CONTROL_HEIGHT, 0, 0);
 	shape_grid->add_row(1, 0, 0);
-	shape_grid->add_row(2, 0, 0);
-	shape_grid->add_row(1, 0, 0);
+	shape_grid->add_fixed_row(metric::CONTROL_HEIGHT, 0, 0);
 	shape_grid->add_column(1, 0, 0);
 	shape_grid->add_column(1, 0, 0);
 	put(shape_border, 0, 0);
@@ -67,7 +71,8 @@ ModulatorSettingsPanel::ModulatorSettingsPanel(
 	shape_grid->put(type_selector, 0, 0, 1, 2);
 
 	sustain_editor = new IntEditor(shape_grid);
-	sustain_editor->set_label_position(IntEditor::LabelPosition::LEFT);
+	sustain_editor->set_label_position(IntEditor::LabelPosition::LEFT,
+									   stacked_label_proportion);
 	sustain_editor->set_limits(0, 1);
 	sustain_editor->set_label("Sustain pt");
 	sustain_editor->set_callback(this);
@@ -92,14 +97,14 @@ ModulatorSettingsPanel::ModulatorSettingsPanel(
 	amount_knob->set_tooltip("Amount");
 	amount_knob->set_default_value(1.0f);
 	amount_knob->set_callback(this);
-	shape_grid->put(amount_knob,1, 0);
+	shape_grid->put(amount_knob, 1, 0);
 
 	// Timing
 	timing_border = new Border(this);
 	timing_grid = new GridContainer(timing_border);
-	timing_grid->add_row(1, 0, 0);
-	timing_grid->add_row(1, 0, 0);
-	timing_grid->add_row(1, 0, 0);
+	timing_grid->add_fixed_row(metric::CONTROL_HEIGHT, 0, 0);
+	timing_grid->add_fixed_row(metric::CONTROL_HEIGHT, 0, 0);
+	timing_grid->add_fixed_row(metric::CONTROL_HEIGHT, 0, 0);
 	timing_grid->add_column(1, 0, 0);
 	put(timing_border, 1, 0);
 
@@ -110,7 +115,8 @@ ModulatorSettingsPanel::ModulatorSettingsPanel(
 	timing_grid->put(timing_selector, 0, 0);
 
 	length_editor = new IntEditor(timing_grid);
-	length_editor->set_label_position(IntEditor::LabelPosition::LEFT);
+	length_editor->set_label_position(IntEditor::LabelPosition::LEFT,
+									  stacked_label_proportion);
 	length_editor->set_limits(1, 600000);
 	length_editor->set_default_value(1000);
 	length_editor->set_label("Length ms");
@@ -257,9 +263,10 @@ void ModulatorSettingsPanel::on_selected(Selector* const selector,
 	}
 	else if (selector == mode_selector)
 	{
-		settings.lfo_mode = index >= 0 && index < static_cast<int>(LfoMode::COUNT)
-							  ? static_cast<LfoMode>(index)
-							  : LfoMode::NOTE;
+		settings.lfo_mode =
+			index >= 0 && index < static_cast<int>(LfoMode::COUNT)
+				? static_cast<LfoMode>(index)
+				: LfoMode::NOTE;
 		commit();
 	}
 	else if (selector == timing_selector)
